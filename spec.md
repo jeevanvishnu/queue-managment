@@ -1,5 +1,6 @@
-# Clinic Token Management — Admin UI Specification (`spec.md`)
+# Clinic Token Management — Full UI Specification (`spec.md`)
 
+> **Clinic Identity:** **Metro Starcare, Dubai, UAE** (`frontend/public/logo.webp`).
 > **Reference Design System:** All visual tokens, typography, spacing, radius, motion, and anti-slop rules are governed by [`frontend/design.md`](./frontend/design.md) (Crisp clinical-grade Bento UI, **60-30-10** color budget anchored by `#FFFFFF` / `#F7F7F8`, `#141418`, `#DB2C66` Rose Crimson, and `#0D9488` Deep Teal, using **Geist Sans** and **Geist Mono** with `tabular-nums`).
 
 ---
@@ -214,3 +215,86 @@ Each tab uses a 2-column Bento layout (`lg:col-span-7` Configuration Form + `lg:
    - WCAG AA contrast (`>= 4.5:1`) on all status pills and text.
    - Transitions `120ms–200ms` with `cubic-bezier(0.23, 1, 0.32, 1)` (`--ease-out`); `scale(0.97)` on button press; respect `prefers-reduced-motion`.
    - Full keyboard navigation for tables, modals, and tabs.
+
+---
+
+## 7. Patient Token Portal (`/`) — Registration, OTP & Token Ticket
+
+A clean, centered `#FFFFFF` `rounded-2xl` card on `#F7F7F8` (`--bg-canvas`) displaying the centered clinic logo (`frontend/public/logo.webp`).
+
+### 7.1 Step 1 — Patient Entry (`/`)
+- **Visit Type Toggle (2 Options):**
+  - `Walk-in` (`#DB2C66` active state) — assigns the next available slot automatically.
+  - `Appointment` (`#0D9488` active state) — looks up the patient's pre-booked slot after verification.
+- **Form Fields (2 Inputs):**
+  - `Name`: Full name text input (required).
+  - `Mobile No`: Phone number text input (required).
+- **Action:** Primary `Submit` button (`#DB2C66`, hover `#BE1F54`, `tactile-press`) advances to Step 2 (OTP verification).
+
+### 7.2 Step 2 — OTP Verification (`/otp` or Step 2 View)
+- **Header:** `"Verify Mobile Number"` + masked mobile number subtitle + `Change` link back to Step 1.
+- **4-Digit OTP Input:** Four crisp `tabular-nums` single-digit boxes (`autoFocus`, auto-advance on digit entry, backspace to previous box, paste support).
+- **Actions:**
+  - `Submit` button (`#DB2C66`) verifies the 4-digit OTP and generates/retrieves the token.
+  - `Resend OTP` link with `30s` countdown (`tabular-nums`).
+
+### 7.3 Step 3 — Generated Token Ticket
+Displayed immediately after OTP verification as a structured clinical ticket card:
+- **Header:** Centered logo (`frontend/public/logo.webp`) + Clinic Name & Location: **`Metro Starcare, Dubai, UAE`**.
+- **Visit Type Pill:** `Walk-in` (`#FDF2F6` / `#BE1F54`) or `Appointment` (`#F0FDFA` / `#0F766E`).
+- **Token Number:** Large `Geist Mono` `tabular-nums` hero token (e.g., `W-105` for Walk-in, `A-029` for Appointment).
+- **Ticket Details:**
+  - `Date` (e.g., `Dec 21, 2026`) and `Issued` time (e.g., `12:45`)
+  - `Visit Type` and `Current Stage`
+- **Courtesy Quote:** Centered calm message at the bottom of the ticket (e.g., *"Please wait comfortably in the lounge until your token is called. Thank you for choosing Metro Starcare."*).
+- **Secondary Action:** `New Token` / `Done` button to reset for the next patient.
+
+---
+
+## 8. Staff Queue Workflow (`Reception → Vital Signs → Doctor → End`)
+
+End-to-end linear patient flow across 3 dedicated role-based staff consoles, all adhering to the `design.md` Bento grid and status pill system.
+
+```
+[ / Token Issued ] ──▶ [ 1. Reception (/reception) ] ──▶ [ 2. Vital Signs (/vitals) ] ──▶ [ 3. Doctor (/doctor) ] ──▶ [ End / Completed ]
+```
+
+### 8.1 Receptionist Page (`/reception`)
+- **Purpose:** Call incoming `Walk-in` and `Appointment` tokens, verify patient details, assign the consulting **Doctor**, and advance the patient to **Vital Signs**.
+- **Top KPI Strip (3-Up):** `Waiting at Reception`, `Now Calling`, `Sent to Vitals Today`.
+- **Active Call Panel (`Now Serving`):**
+  - Displays the currently called token (`W-101` / `A-024`), Patient Name, Mobile No, Visit Type, and Slot Time.
+  - **Doctor Assignment Selector:** Dropdown to select/assign the consulting Doctor (e.g., `Dr. Ahmed Al-Mansoor — Room 201`).
+  - **Actions:**
+    - `Call Next Token` (`#DB2C66`) — calls the next waiting token in priority order.
+    - `Recall` (`#F1F1F4`) — re-announces the current token on the TV display.
+    - `Send to Vital Signs` (`#0D9488`) — completes Reception and moves the token to the **Vital Signs** queue with the assigned Doctor attached.
+- **Waiting Queue List:** Ordered list of pending Reception tokens with `Wait Time` (`tabular-nums`), `Visit Type` pill, and one-click `Call` action.
+
+### 8.2 Vital Signs Page (`/vitals`)
+- **Purpose:** Call the next token from Reception, record patient vital signs, confirm the assigned Doctor, and forward the patient to the **Doctor's** queue.
+- **Top KPI Strip (3-Up):** `Waiting for Vitals`, `In Progress`, `Forwarded to Doctors`.
+- **Active Vitals Station (`Now Serving`):**
+  - Displays current token, Patient Name, Visit Type, and assigned Doctor (pre-filled from Reception, editable if reassignment is needed).
+  - **Vitals Form (Compact Grid):**
+    - `Blood Pressure (mmHg)` (e.g., `120/80`)
+    - `Temperature (°C)` (e.g., `36.8`)
+    - `Heart Rate (bpm)` (e.g., `76`)
+    - `SpO2 (%)` (e.g., `99`)
+    - `Weight (kg)` (optional)
+  - **Actions:**
+    - `Call Next Token` (`#DB2C66`) — calls the next token waiting for Vital Signs.
+    - `Complete & Send to Doctor` (`#0D9488`) — saves vitals and moves the token to the assigned Doctor's consultation queue.
+- **Waiting Queue List:** Pending Vital Signs tokens showing assigned Doctor and wait duration (`tabular-nums`).
+
+### 8.3 Doctor Consultation Page (`/doctor`)
+- **Purpose:** Allow each Doctor to view their assigned queue, call patients by token number, and mark consultations as **Completed** (`End`).
+- **Top KPI Strip (3-Up):** `My Waiting Queue`, `Current Patient`, `Completed Today`.
+- **Active Consultation Card:**
+  - Displays current token number, Patient Name, Visit Type, and recorded **Vital Signs summary** (`BP`, `Temp`, `HR`, `SpO2`) from the Vitals Nurse.
+  - **Consultation Notes:** Optional quick notes textarea.
+  - **Actions:**
+    - `Call Next Patient` (`#DB2C66`) — calls the next token assigned to this Doctor by token number.
+    - `Recall Token` (`#F1F1F4`) — re-triggers TV/audio callout for the current token.
+    - `Mark as Completed` (`#0D9488`) — marks the patient status as `Completed` (`End` of workflow) and updates Dashboard throughput.
+- **My Queue List:** Ordered list of tokens waiting for this Doctor, showing token number, patient name, vitals status (`Vitals Ready`), and wait time (`tabular-nums`).

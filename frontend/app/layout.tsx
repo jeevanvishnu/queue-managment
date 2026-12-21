@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ClinicFlow — Admin Portal",
-  description: "Clinical-grade token management, queue bottlenecks, staff roles, doctors, and kiosk administration.",
+  title: "Metro Starcare — Token System",
+  description: "Metro Starcare Dubai, UAE — Queue token management, staff workflow, and admin console.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

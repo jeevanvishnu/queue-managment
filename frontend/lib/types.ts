@@ -2,7 +2,7 @@ export type VisitType = "Walk-in" | "Appointment";
 
 export type TokenStage = "Reception" | "Vital Signs" | "Consultation" | "Completed";
 
-export type TokenStatus = "Waiting" | "In Progress" | "Delayed" | "Completed";
+export type TokenStatus = "Waiting" | "In Progress" | "On Hold" | "Delayed" | "Completed";
 
 export type StaffRole = "Admin" | "Receptionist" | "Vitals Nurse" | "Doctor";
 
@@ -11,6 +11,14 @@ export type StaffStatus = "Active" | "Disabled";
 export type DoctorAvailability = "Available" | "In Consultation" | "On Break" | "Offline";
 
 export type TvLayoutMode = "Split View" | "Stage-wise Board" | "Doctor-wise Grid";
+
+export interface VitalsRecord {
+  bp: string;
+  temp: string;
+  hr: string;
+  spo2: string;
+  weight?: string;
+}
 
 export interface TokenItem {
   id: string;
@@ -24,6 +32,10 @@ export interface TokenItem {
   waitMinutes: number;
   status: TokenStatus;
   issuedAt: string;
+  slotTime?: string;
+  slotDate?: string;
+  vitals?: VitalsRecord;
+  consultationNotes?: string;
 }
 
 export interface StaffUser {

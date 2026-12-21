@@ -30,17 +30,17 @@ export function ModalDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141418]/25"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141418]/25 print:static print:bg-white print:p-0"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-white rounded-2xl p-6 floating-elevation max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg bg-white rounded-2xl p-6 floating-elevation max-h-[90vh] overflow-y-auto print:shadow-none print:max-h-none print:overflow-visible print:p-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 mb-5">
+        <div className="flex items-start justify-between gap-4 mb-5 print:hidden">
           <div>
             <h2
               id="modal-title"

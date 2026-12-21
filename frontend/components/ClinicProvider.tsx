@@ -23,7 +23,22 @@ import {
   TokenStatus,
   TvConfig,
   TvDevice,
+  VisitType,
+  VitalsRecord,
 } from "@/lib/types";
+
+interface IssueTokenInput {
+  patientName: string;
+  mobile: string;
+  visitType: VisitType;
+}
+
+interface CreateVitalTokenInput {
+  patientName: string;
+  mobile: string;
+  visitType: VisitType;
+  doctorId: string;
+}
 
 interface ClinicContextValue {
   tokens: TokenItem[];
@@ -34,6 +49,15 @@ interface ClinicContextValue {
   kioskConfig: KioskConfig;
   tvDevices: TvDevice[];
   tvConfig: TvConfig;
+  issuePatientToken: (input: IssueTokenInput) => TokenItem;
+  createVitalToken: (input: CreateVitalTokenInput) => TokenItem;
+  callToken: (tokenId: string) => void;
+  holdToken: (tokenId: string) => void;
+  removeToken: (tokenId: string) => void;
+  transferToDoctor: (tokenId: string, doctorId: string) => void;
+  completeReception: (tokenId: string, doctorId: string) => void;
+  completeVitals: (tokenId: string, vitals: VitalsRecord, doctorId: string) => void;
+  completeConsultation: (tokenId: string, notes?: string) => void;
   updateTokenStage: (tokenId: string, stage: TokenStage, status?: TokenStatus) => void;
   addUser: (user: Omit<StaffUser, "id" | "lastLogin">) => void;
   updateUser: (id: string, patch: Partial<StaffUser>) => void;
@@ -59,6 +83,177 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   const [kioskConfig, setKioskConfig] = useState<KioskConfig>(INITIAL_KIOSK_CONFIG);
   const [tvDevices, setTvDevices] = useState<TvDevice[]>(INITIAL_TV_DEVICES);
   const [tvConfig, setTvConfig] = useState<TvConfig>(INITIAL_TV_CONFIG);
+
+  function issuePatientToken(input: IssueTokenInput): TokenItem {
+    const prefix = input.visitType === "Walk-in" ? "W" : "A";
+    const existingCount = tokens.filter((t) => t.visitType === input.visitType).length;
+    const nextNum = 100 + existingCount + 1;
+    const now = new Date();
+    const slotDate = now.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    const slotTime = new Date(now.getTime() + 15 * 60000).toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const issuedAt = now.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+
+    const created: TokenItem = {
+      id: `tok-${Date.now()}`,
+      tokenNumber: `${prefix}-${nextNum}`,
+      patientName: input.patientName.trim(),
+      patientMeta: input.mobile.trim(),
+      visitType: input.visitType,
+      stage: "Reception",
+      assignedTo: "Desk 1",
+      waitMinutes: 0,
+      status: "Waiting",
+      issuedAt,
+      slotTime,
+      slotDate,
+    };
+
+    setTokens((prev) => [created, ...prev]);
+    return created;
+  }
+
+  function createVitalToken(input: CreateVitalTokenInput): TokenItem {
+    const vitalPrefixCount = tokens.filter((t) =>
+      t.tokenNumber.startsWith("V-")
+    ).length;
+    const nextNum = 100 + vitalPrefixCount + 1;
+    const now = new Date();
+    const doc = doctors.find((d) => d.id === input.doctorId);
+    const issuedAt = now.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const slotDate = now.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+
+    const created: TokenItem = {
+      id: `tok-${Date.now()}`,
+      tokenNumber: `V-${nextNum}`,
+      patientName: input.patientName.trim(),
+      patientMeta: input.mobile.trim() || "Reception",
+      visitType: input.visitType,
+      stage: "Vital Signs",
+      assignedTo: doc?.name ?? "Vitals Bay 1",
+      doctorId: doc?.id ?? input.doctorId,
+      waitMinutes: 0,
+      status: "Waiting",
+      issuedAt,
+      slotDate,
+    };
+
+    setTokens((prev) => [created, ...prev]);
+    return created;
+  }
+
+  function callToken(tokenId: string) {
+    setTokens((prev) => {
+      const target = prev.find((item) => item.id === tokenId);
+      if (!target) return prev;
+      return prev.map((item) => {
+        if (item.id === tokenId) {
+          return { ...item, status: "In Progress" };
+        }
+        if (item.stage === target.stage && item.status === "In Progress") {
+          return { ...item, status: "Waiting" };
+        }
+        return item;
+      });
+    });
+  }
+
+  function holdToken(tokenId: string) {
+    setTokens((prev) =>
+      prev.map((item) =>
+        item.id === tokenId ? { ...item, status: "On Hold" } : item
+      )
+    );
+  }
+
+  function removeToken(tokenId: string) {
+    setTokens((prev) => prev.filter((item) => item.id !== tokenId));
+  }
+
+  function transferToDoctor(tokenId: string, doctorId: string) {
+    const doc = doctors.find((d) => d.id === doctorId);
+    setTokens((prev) =>
+      prev.map((item) =>
+        item.id === tokenId
+          ? {
+              ...item,
+              stage: "Consultation",
+              status: "Waiting",
+              doctorId: doc?.id ?? doctorId,
+              assignedTo: doc?.name ?? item.assignedTo,
+            }
+          : item
+      )
+    );
+  }
+
+  function completeReception(tokenId: string, doctorId: string) {
+    const doc = doctors.find((d) => d.id === doctorId);
+    setTokens((prev) =>
+      prev.map((item) =>
+        item.id === tokenId
+          ? {
+              ...item,
+              stage: "Vital Signs",
+              status: "Waiting",
+              doctorId: doc?.id ?? doctorId,
+              assignedTo: doc?.name ?? item.assignedTo,
+            }
+          : item
+      )
+    );
+  }
+
+  function completeVitals(tokenId: string, vitals: VitalsRecord, doctorId: string) {
+    const doc = doctors.find((d) => d.id === doctorId);
+    setTokens((prev) =>
+      prev.map((item) =>
+        item.id === tokenId
+          ? {
+              ...item,
+              stage: "Consultation",
+              status: "Waiting",
+              vitals,
+              doctorId: doc?.id ?? doctorId,
+              assignedTo: doc?.name ?? item.assignedTo,
+            }
+          : item
+      )
+    );
+  }
+
+  function completeConsultation(tokenId: string, notes?: string) {
+    setTokens((prev) =>
+      prev.map((item) =>
+        item.id === tokenId
+          ? {
+              ...item,
+              stage: "Completed",
+              status: "Completed",
+              consultationNotes: notes?.trim() || undefined,
+            }
+          : item
+      )
+    );
+  }
 
   function updateTokenStage(tokenId: string, stage: TokenStage, status?: TokenStatus) {
     setTokens((prev) =>
@@ -174,6 +369,15 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
         kioskConfig,
         tvDevices,
         tvConfig,
+        issuePatientToken,
+        createVitalToken,
+        callToken,
+        holdToken,
+        removeToken,
+        transferToDoctor,
+        completeReception,
+        completeVitals,
+        completeConsultation,
         updateTokenStage,
         addUser,
         updateUser,

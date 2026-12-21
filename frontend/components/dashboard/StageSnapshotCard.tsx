@@ -26,6 +26,8 @@ function getStatusTone(status: TokenStatus): PillTone {
       return "info";
     case "Delayed":
       return "critical";
+    case "On Hold":
+      return "neutral";
     case "Waiting":
     default:
       return "warn";
