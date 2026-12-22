@@ -8,6 +8,7 @@ import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/errorMiddleware.js";
+import authRoutes from "./routes/authRoutes.js";
 
 const app = express();
 
@@ -36,6 +37,8 @@ setupSwagger(app);
 app.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({ status: "ok" });
 });
+
+app.use("/api/auth", authRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

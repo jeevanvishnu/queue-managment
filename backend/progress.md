@@ -2,12 +2,12 @@
 
 ## Done
 1. Core config: Neon Postgres + Drizzle connection, logger, Swagger setup, error middleware
+2. Drizzle models (`users`, `doctors`, `tokens`, `role_permissions`)
+3. Auth & RBAC middleware (`POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`)
 
 ## In progress
 
 ## Next
-2. Drizzle models (`users`, `doctors`, `tokens`, `role_permissions`)
-3. Auth & RBAC middleware (`POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`)
 4. WebSocket server attachment in `src/server.ts` & event broadcaster
 5. Role Management (`GET /api/roles/summary`, `GET /api/roles/permissions`, `PATCH /api/roles/permissions/:id`)
 6. Staff & Users Management (`GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status` + Doctor Sync)
@@ -21,6 +21,6 @@
 - Used `winston` in `src/config/logger.ts` with a `morganStream` adapter so both app and HTTP logs flow through `logger` without `console.log`.
 - Switched `package.json` `dev` script from `ts-node` to `tsx` because `ts-node` 10.9.2 fails with `TypeScript 7.1.2` (`ts.sys` undefined).
 - Listed `src/app.ts` and `src/server.ts` under `"files"` in `tsconfig.json` so `tsc` emits them even when OneDrive marks them as `ReparsePoint`.
+- Used `jsonwebtoken` with an HTTP-only `auth_token` cookie for auth and added `authenticate`, `requireRole`, and `requirePermission` RBAC middlewares.
 
 ## Known problems
-- `backend/.env.development` is currently empty (0 bytes); `DATABASE_URL` must be populated before `npm run dev` can verify `"database connected"` against a live Neon Postgres instance.

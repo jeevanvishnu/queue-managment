@@ -3,12 +3,14 @@ import { drizzle, type NeonHttpDatabase } from "drizzle-orm/neon-http";
 import { sql } from "drizzle-orm";
 import logger from "./logger.js";
 
-let dbInstance: NeonHttpDatabase | null = null;
+export type AppDatabase = NeonHttpDatabase;
+
+let dbInstance: AppDatabase | null = null;
 
 /**
  * Returns the singleton Drizzle ORM database instance backed by Neon Postgres.
  */
-export function getDatabase(): NeonHttpDatabase {
+export function getDatabase(): AppDatabase {
   if (dbInstance) {
     return dbInstance;
   }
@@ -26,7 +28,7 @@ export function getDatabase(): NeonHttpDatabase {
 /**
  * Verifies connectivity to Neon Postgres and logs the connection status.
  */
-export async function connectDatabase(): Promise<NeonHttpDatabase> {
+export async function connectDatabase(): Promise<AppDatabase> {
   const database = getDatabase();
   await database.execute(sql`SELECT 1`);
   logger.info("database connected");
