@@ -7,12 +7,12 @@
 4. WebSocket server attachment in `src/server.ts` & event broadcaster
 5. Role Management (`GET /api/roles/summary`, `GET /api/roles/permissions`, `PATCH /api/roles/permissions/:id`)
 6. Staff & Users Management (`GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status` + Doctor Sync)
+7. Doctors Management (`GET /api/doctors`, `POST /api/doctors`, `PATCH /api/doctors/:id`, `DELETE /api/doctors/:id`)
+8. Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage` + WebSocket broadcasts)
 
 ## In progress
 
 ## Next
-7. Doctors Management (`GET /api/doctors`, `POST /api/doctors`, `PATCH /api/doctors/:id`, `DELETE /api/doctors/:id`)
-8. Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage` + WebSocket broadcasts)
 9. Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`)
 10. Admin Dashboard Bottlenecks (`GET /api/dashboard/bottlenecks`) & Swagger/validation verification
 
@@ -25,5 +25,7 @@
 - Attached `websocket`'s `server` to an explicit `http.Server` in `src/server.ts` and added a typed `broadcastEvent` helper in `src/config/websocket.ts` (installed `@types/websocket` in `devDependencies` for strict TypeScript).
 - Protected `/api/roles/*` with `authenticate` and `requireRole("Admin")`, enforced `Admin` permission immutability (`400`), and broadcast `role_permissions:updated` over WebSocket on updates.
 - Implemented Staff & Users Management (`/api/users/*`, `Admin`-only, `bcrypt` hashing, never returning `passwordHash`) with automatic Doctor Sync (`doctors` auto-create/update/Offline-Available toggle + `doctor:status_changed` WebSocket broadcast).
+- Implemented Doctors Management (`/api/doctors/*`, `Admin`-only) with live `queueLoad` from active `Consultation` tokens, `doctor:status_changed` WebSocket broadcast on status updates, and `409` delete protection when active tokens exist.
+- Implemented Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage`) with sequential `W-XXX`/`A-XXX` token numbering and WebSocket broadcasts (`token:created`, `token:stage_changed`, `token:status_changed`).
 
 ## Known problems
