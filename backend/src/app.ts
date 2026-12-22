@@ -1,0 +1,56 @@
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express, { type Request, type Response } from "express";
+import morgan from "morgan";
+import { morganStream } from "./config/logger.js";
+import { setupSwagger } from "./config/swagger.js";
+import {
+  errorHandler,
+  notFoundHandler,
+} from "./middlewares/errorMiddleware.js";
+import authRoutes from "./routes/authRoutes.js";
+import dashboardRoutes from "./routes/dashboardRoutes.js";
+import doctorRoutes from "./routes/doctorRoutes.js";
+import roleRoutes from "./routes/roleRoutes.js";
+import tokenRoutes from "./routes/tokenRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
+
+const app = express();
+
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
+    credentials: true,
+  }),
+);
+app.use(cookieParser());
+app.use(express.json());
+app.use(morgan("dev", { stream: morganStream }));
+
+setupSwagger(app);
+
+/**
+ * @openapi
+ * /health:
+ *   get:
+ *     summary: Health check endpoint
+ *     tags: [Health]
+ *     responses:
+ *       200:
+ *         description: Server is running
+ */
+app.get("/health", (_req: Request, res: Response) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.use("/api/auth", authRoutes);
+app.use("/api/roles", roleRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/doctors", doctorRoutes);
+app.use("/api/tokens", tokenRoutes);
+app.use("/api/dashboard", dashboardRoutes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;
