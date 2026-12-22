@@ -9,6 +9,7 @@ import {
   notFoundHandler,
 } from "./middlewares/errorMiddleware.js";
 import authRoutes from "./routes/authRoutes.js";
+import roleRoutes from "./routes/roleRoutes.js";
 
 const app = express();
 
@@ -39,6 +40,7 @@ app.get("/health", (_req: Request, res: Response) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/roles", roleRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

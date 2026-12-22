@@ -6,7 +6,7 @@ const swaggerOptions: swaggerJsdoc.Options = {
   definition: {
     openapi: "3.0.0",
     info: {
-      title: "ClinicFlow Token Management API",
+      title: "Token Management API",
       version: "1.0.0",
       description:
         "Backend API documentation for ClinicFlow Token Management System",
