@@ -154,7 +154,6 @@ export default function DoctorsPage() {
                 <th className="pb-3 font-medium">Doctor</th>
                 <th className="pb-3 font-medium">Specialty</th>
                 <th className="pb-3 font-medium">Room / Cabin</th>
-                <th className="pb-3 font-medium">Avg Consult</th>
                 <th className="pb-3 font-medium">Queue Load</th>
                 <th className="pb-3 font-medium">Status</th>
                 <th className="pb-3 font-medium text-right">Actions</th>
@@ -163,7 +162,7 @@ export default function DoctorsPage() {
             <tbody>
               {filteredDoctors.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-[13px] text-[#71717A]">
+                  <td colSpan={6} className="py-10 text-center text-[13px] text-[#71717A]">
                     No doctors found matching your criteria.
                   </td>
                 </tr>
@@ -190,9 +189,6 @@ export default function DoctorsPage() {
                       </td>
                       <td className="py-3.5 pr-3 text-[13px] font-medium text-[#141418] tabular-nums">
                         {doc.room}
-                      </td>
-                      <td className="py-3.5 pr-3 text-[13px] text-[#52525B] tabular-nums">
-                        {doc.avgConsultMinutes} min
                       </td>
                       <td className="py-3.5 pr-3">
                         <span

@@ -1,0 +1,43 @@
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express, { type Request, type Response } from "express";
+import morgan from "morgan";
+import { morganStream } from "./config/logger.js";
+import { setupSwagger } from "./config/swagger.js";
+import {
+  errorHandler,
+  notFoundHandler,
+} from "./middlewares/errorMiddleware.js";
+
+const app = express();
+
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
+    credentials: true,
+  }),
+);
+app.use(cookieParser());
+app.use(express.json());
+app.use(morgan("dev", { stream: morganStream }));
+
+setupSwagger(app);
+
+/**
+ * @openapi
+ * /health:
+ *   get:
+ *     summary: Health check endpoint
+ *     tags: [Health]
+ *     responses:
+ *       200:
+ *         description: Server is running
+ */
+app.get("/health", (_req: Request, res: Response) => {
+  res.status(200).json({ status: "ok" });
+});
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+export default app;

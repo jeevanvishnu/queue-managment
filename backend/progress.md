@@ -1,0 +1,26 @@
+# Backend Progress
+
+## Done
+1. Core config: Neon Postgres + Drizzle connection, logger, Swagger setup, error middleware
+
+## In progress
+
+## Next
+2. Drizzle models (`users`, `doctors`, `tokens`, `role_permissions`)
+3. Auth & RBAC middleware (`POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`)
+4. WebSocket server attachment in `src/server.ts` & event broadcaster
+5. Role Management (`GET /api/roles/summary`, `GET /api/roles/permissions`, `PATCH /api/roles/permissions/:id`)
+6. Staff & Users Management (`GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status` + Doctor Sync)
+7. Doctors Management (`GET /api/doctors`, `POST /api/doctors`, `PATCH /api/doctors/:id`, `DELETE /api/doctors/:id`)
+8. Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage` + WebSocket broadcasts)
+9. Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`)
+10. Admin Dashboard Bottlenecks (`GET /api/dashboard/bottlenecks`) & Swagger/validation verification
+
+## Decisions made
+- Used `@neondatabase/serverless` with `drizzle-orm/neon-http` (`drizzle({ client })`) for Neon Postgres.
+- Used `winston` in `src/config/logger.ts` with a `morganStream` adapter so both app and HTTP logs flow through `logger` without `console.log`.
+- Switched `package.json` `dev` script from `ts-node` to `tsx` because `ts-node` 10.9.2 fails with `TypeScript 7.1.2` (`ts.sys` undefined).
+- Listed `src/app.ts` and `src/server.ts` under `"files"` in `tsconfig.json` so `tsc` emits them even when OneDrive marks them as `ReparsePoint`.
+
+## Known problems
+- `backend/.env.development` is currently empty (0 bytes); `DATABASE_URL` must be populated before `npm run dev` can verify `"database connected"` against a live Neon Postgres instance.

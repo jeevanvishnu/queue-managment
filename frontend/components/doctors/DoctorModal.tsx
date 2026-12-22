@@ -30,7 +30,6 @@ export function DoctorModal({
   const [qualification, setQualification] = useState(editingDoctor?.qualification ?? "MD");
   const [specialty, setSpecialty] = useState(editingDoctor?.specialty ?? "General Medicine");
   const [room, setRoom] = useState(editingDoctor?.room ?? "Room 205");
-  const [avgConsultMinutes, setAvgConsultMinutes] = useState(editingDoctor?.avgConsultMinutes ?? 15);
   const [shiftHours, setShiftHours] = useState(editingDoctor?.shiftHours ?? "09:00 – 17:00");
   const [status, setStatus] = useState<DoctorAvailability>(editingDoctor?.status ?? "Available");
   const [linkedUserId, setLinkedUserId] = useState(editingDoctor?.linkedUserId ?? "");
@@ -47,7 +46,7 @@ export function DoctorModal({
       qualification: qualification.trim() || "MD",
       specialty: specialty.trim(),
       room: room.trim(),
-      avgConsultMinutes: Math.max(5, Number(avgConsultMinutes) || 15),
+      avgConsultMinutes: editingDoctor?.avgConsultMinutes ?? 15,
       shiftHours: shiftHours.trim() || "09:00 – 17:00",
       status,
       linkedUserId: linkedUserId || undefined,
@@ -60,7 +59,7 @@ export function DoctorModal({
       open={open}
       onClose={onClose}
       title={editingDoctor ? "Edit Doctor Profile" : "Add Doctor"}
-      subtitle="Configure room assignment, consultation duration, and availability"
+      subtitle="Configure room assignment and availability"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {error && (
@@ -123,20 +122,7 @@ export function DoctorModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-              Avg Consult (min)
-            </label>
-            <input
-              type="number"
-              min={5}
-              max={120}
-              value={avgConsultMinutes}
-              onChange={(e) => setAvgConsultMinutes(Number(e.target.value))}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] tabular-nums focus:outline-none focus:border-[#DB2C66]"
-            />
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
               Shift Hours
