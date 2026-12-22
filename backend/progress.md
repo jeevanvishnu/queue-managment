@@ -9,12 +9,12 @@
 6. Staff & Users Management (`GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status` + Doctor Sync)
 7. Doctors Management (`GET /api/doctors`, `POST /api/doctors`, `PATCH /api/doctors/:id`, `DELETE /api/doctors/:id`)
 8. Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage` + WebSocket broadcasts)
+9. Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`)
+10. Admin Dashboard Bottlenecks (`GET /api/dashboard/bottlenecks`) & Swagger/validation verification
 
 ## In progress
 
 ## Next
-9. Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`)
-10. Admin Dashboard Bottlenecks (`GET /api/dashboard/bottlenecks`) & Swagger/validation verification
 
 ## Decisions made
 - Used `@neondatabase/serverless` with `drizzle-orm/neon-http` (`drizzle({ client })`) for Neon Postgres.
@@ -27,5 +27,7 @@
 - Implemented Staff & Users Management (`/api/users/*`, `Admin`-only, `bcrypt` hashing, never returning `passwordHash`) with automatic Doctor Sync (`doctors` auto-create/update/Offline-Available toggle + `doctor:status_changed` WebSocket broadcast).
 - Implemented Doctors Management (`/api/doctors/*`, `Admin`-only) with live `queueLoad` from active `Consultation` tokens, `doctor:status_changed` WebSocket broadcast on status updates, and `409` delete protection when active tokens exist.
 - Implemented Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage`) with sequential `W-XXX`/`A-XXX` token numbering and WebSocket broadcasts (`token:created`, `token:stage_changed`, `token:status_changed`).
+- Implemented Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`, `Admin`-only) with today vs. yesterday delta, visit-type shares, pending SLA status, stage counts, and computed `waitMinutes`.
+- Implemented Admin Dashboard Bottlenecks (`GET /api/dashboard/bottlenecks`, `Admin`-only) computing `waitingCount`, `avgWaitMinutes`, `oldestPendingToken`, and `loadPct` (station capacity 10, doctor capacity 6) sorted by `waitingCount` descending.
 
 ## Known problems
