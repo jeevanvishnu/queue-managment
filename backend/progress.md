@@ -6,11 +6,11 @@
 3. Auth & RBAC middleware (`POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`)
 4. WebSocket server attachment in `src/server.ts` & event broadcaster
 5. Role Management (`GET /api/roles/summary`, `GET /api/roles/permissions`, `PATCH /api/roles/permissions/:id`)
+6. Staff & Users Management (`GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status` + Doctor Sync)
 
 ## In progress
 
 ## Next
-6. Staff & Users Management (`GET /api/users`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/status` + Doctor Sync)
 7. Doctors Management (`GET /api/doctors`, `POST /api/doctors`, `PATCH /api/doctors/:id`, `DELETE /api/doctors/:id`)
 8. Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage` + WebSocket broadcasts)
 9. Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`)
@@ -24,5 +24,6 @@
 - Used `jsonwebtoken` with an HTTP-only `auth_token` cookie for auth and added `authenticate`, `requireRole`, and `requirePermission` RBAC middlewares.
 - Attached `websocket`'s `server` to an explicit `http.Server` in `src/server.ts` and added a typed `broadcastEvent` helper in `src/config/websocket.ts` (installed `@types/websocket` in `devDependencies` for strict TypeScript).
 - Protected `/api/roles/*` with `authenticate` and `requireRole("Admin")`, enforced `Admin` permission immutability (`400`), and broadcast `role_permissions:updated` over WebSocket on updates.
+- Implemented Staff & Users Management (`/api/users/*`, `Admin`-only, `bcrypt` hashing, never returning `passwordHash`) with automatic Doctor Sync (`doctors` auto-create/update/Offline-Available toggle + `doctor:status_changed` WebSocket broadcast).
 
 ## Known problems
