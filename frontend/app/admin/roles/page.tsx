@@ -1,38 +1,144 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminShell } from "@/components/AdminShell";
-import { useClinicStore } from "@/components/ClinicProvider";
 import { StaffModal } from "@/components/users/StaffModal";
-import { StaffRole } from "@/lib/types";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import {
+  createStaffFromRoles,
+  fetchPermissions,
+  fetchRoleSummary,
+  togglePermission,
+} from "@/lib/store/slices/rolesSlice";
+import { addToast } from "@/lib/store/slices/toastSlice";
+import type { StaffRole, StaffStatus } from "@/lib/types";
 
 const ROLE_META: { role: StaffRole; description: string; accent: string }[] = [
   {
     role: "Admin",
-    description: "Full clinic configuration, staff & doctor CRUD, kiosk/TV control, and queue overrides.",
+    description:
+      "Full clinic configuration, staff & doctor CRUD, kiosk/TV control, and queue overrides.",
     accent: "#DB2C66",
   },
   {
     role: "Receptionist",
-    description: "Walk-in token issuance, appointment check-in, and reception desk queue calling.",
+    description:
+      "Walk-in token issuance, appointment check-in, and reception desk queue calling.",
     accent: "#0D9488",
   },
   {
     role: "Vitals Nurse",
-    description: "Nursing triage queue, vital signs recording, and forwarding patients to doctors.",
+    description:
+      "Nursing triage queue, vital signs recording, and forwarding patients to doctors.",
     accent: "#0284C7",
   },
   {
     role: "Doctor",
-    description: "Assigned consultation queue, calling next patient, and completing visits.",
+    description:
+      "Assigned consultation queue, calling next patient, and completing visits.",
     accent: "#D97706",
   },
 ];
 
 export default function RoleManagementPage() {
-  const { users, permissions, togglePermission, addUser } = useClinicStore();
+  const dispatch = useAppDispatch();
+  const { summary, permissions, loading, togglingKey, error } = useAppSelector(
+    (state) => state.roles,
+  );
+  const permissionsVersion = useAppSelector(
+    (state) => state.realtime.permissionsVersion,
+  );
   const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    void dispatch(fetchRoleSummary());
+  }, [dispatch]);
+
+  useEffect(() => {
+    void dispatch(fetchPermissions());
+  }, [dispatch, permissionsVersion]);
+
+  async function handleTogglePermission(
+    id: string,
+    role: StaffRole,
+    currentEnabled: boolean,
+    capability: string,
+  ) {
+    if (role === "Admin") {
+      return;
+    }
+
+    try {
+      await dispatch(
+        togglePermission({ id, role, enabled: !currentEnabled }),
+      ).unwrap();
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Permission updated",
+          message: `${capability} ${!currentEnabled ? "enabled" : "disabled"} for ${role}.`,
+        }),
+      );
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Update failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not update role permission.",
+        }),
+      );
+    }
+  }
+
+  async function handleCreateStaff(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password?: string;
+    role: StaffRole;
+    assignedStation: string;
+    status: StaffStatus;
+  }) {
+    if (!payload.password) {
+      return;
+    }
+
+    try {
+      await dispatch(
+        createStaffFromRoles({
+          name: payload.name,
+          email: payload.email,
+          phone: payload.phone === "—" ? undefined : payload.phone,
+          password: payload.password,
+          role: payload.role,
+          assignedStation: payload.assignedStation,
+          status: payload.status,
+        }),
+      ).unwrap();
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Staff member added",
+          message: `${payload.name} (${payload.role}) created.`,
+        }),
+      );
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Create failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not create staff member.",
+        }),
+      );
+    }
+  }
 
   return (
     <AdminShell
@@ -48,12 +154,17 @@ export default function RoleManagementPage() {
         </button>
       }
     >
+      {error && (
+        <div className="mb-4 px-4 py-3 rounded-xl bg-[#FDF2F6] text-[#BE1F54] text-[13px] font-medium">
+          {error}
+        </div>
+      )}
+
       {/* 4-Up Role Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         {ROLE_META.map((item) => {
-          const activeCount = users.filter(
-            (u) => u.role === item.role && u.status === "Active"
-          ).length;
+          const summaryItem = summary.find((s) => s.role === item.role);
+          const activeCount = summaryItem?.activeLogins ?? 0;
 
           return (
             <div
@@ -123,41 +234,61 @@ export default function RoleManagementPage() {
               </tr>
             </thead>
             <tbody>
-              {permissions.map((perm) => (
-                <tr key={perm.id} className="border-b border-[#E4E4E7]/50 last:border-0">
-                  <td className="py-4 pr-4">
-                    <div className="text-[14px] font-medium text-[#141418]">
-                      {perm.capability}
-                    </div>
-                    <div className="text-[12px] text-[#71717A]">
-                      {perm.description}
-                    </div>
+              {loading && permissions.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
+                    Loading role permissions...
                   </td>
-                  {ROLE_META.map((r) => {
-                    const enabled = perm.roles[r.role];
-                    const isAdmin = r.role === "Admin";
-                    return (
-                      <td key={r.role} className="py-4 text-center">
-                        <button
-                          type="button"
-                          disabled={isAdmin}
-                          onClick={() => togglePermission(perm.id, r.role)}
-                          aria-label={`${perm.capability} for ${r.role}`}
-                          className={`w-10 h-6 rounded-full p-0.5 transition-colors inline-flex items-center ${
-                            enabled ? "bg-[#0D9488]" : "bg-[#E4E4E7]"
-                          } ${isAdmin ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
-                        >
-                          <span
-                            className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                              enabled ? "translate-x-4" : "translate-x-0"
-                            }`}
-                          />
-                        </button>
-                      </td>
-                    );
-                  })}
                 </tr>
-              ))}
+              ) : (
+                permissions.map((perm) => (
+                  <tr key={perm.id} className="border-b border-[#E4E4E7]/50 last:border-0">
+                    <td className="py-4 pr-4">
+                      <div className="text-[14px] font-medium text-[#141418]">
+                        {perm.capability}
+                      </div>
+                      <div className="text-[12px] text-[#71717A]">
+                        {perm.description}
+                      </div>
+                    </td>
+                    {ROLE_META.map((r) => {
+                      const enabled = perm.roles[r.role];
+                      const isAdmin = r.role === "Admin";
+                      const isToggling = togglingKey === `${perm.id}:${r.role}`;
+                      return (
+                        <td key={r.role} className="py-4 text-center">
+                          <button
+                            type="button"
+                            disabled={isAdmin || isToggling}
+                            onClick={() =>
+                              void handleTogglePermission(
+                                perm.id,
+                                r.role,
+                                enabled,
+                                perm.capability,
+                              )
+                            }
+                            aria-label={`${perm.capability} for ${r.role}`}
+                            className={`w-10 h-6 rounded-full p-0.5 transition-colors inline-flex items-center ${
+                              enabled ? "bg-[#0D9488]" : "bg-[#E4E4E7]"
+                            } ${
+                              isAdmin || isToggling
+                                ? "opacity-60 cursor-not-allowed"
+                                : "cursor-pointer"
+                            }`}
+                          >
+                            <span
+                              className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                                enabled ? "translate-x-4" : "translate-x-0"
+                              }`}
+                            />
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -168,7 +299,7 @@ export default function RoleManagementPage() {
           open={modalOpen}
           editingUser={null}
           onClose={() => setModalOpen(false)}
-          onSave={(payload) => addUser(payload)}
+          onSave={(payload) => void handleCreateStaff(payload)}
         />
       )}
     </AdminShell>

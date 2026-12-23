@@ -1,12 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { useClinicStore } from "@/components/ClinicProvider";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { StaffModal } from "@/components/users/StaffModal";
-import { StaffRole, StaffStatus, StaffUser } from "@/lib/types";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import { addToast } from "@/lib/store/slices/toastSlice";
+import {
+  createUser,
+  fetchUsers,
+  toggleUserStatus,
+  updateUser,
+} from "@/lib/store/slices/usersSlice";
+import type { StaffRole, StaffStatus, StaffUser } from "@/lib/types";
 
 const ROLE_FILTERS: (StaffRole | "All")[] = [
   "All",
@@ -16,27 +23,50 @@ const ROLE_FILTERS: (StaffRole | "All")[] = [
   "Doctor",
 ];
 
+function isStaffRole(value: string | null): value is StaffRole {
+  return (
+    value === "Admin" ||
+    value === "Receptionist" ||
+    value === "Vitals Nurse" ||
+    value === "Doctor"
+  );
+}
+
 export default function UsersPage() {
-  const { users, addUser, updateUser, toggleUserStatus } = useClinicStore();
+  const dispatch = useAppDispatch();
+  const { items: users, loading, togglingId, error } = useAppSelector(
+    (state) => state.users,
+  );
+
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<StaffRole | "All">("All");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<StaffRole | "All">(() => {
+    if (typeof window === "undefined") {
+      return "All";
+    }
+    const initialRole = new URLSearchParams(window.location.search).get("role");
+    return isStaffRole(initialRole) ? initialRole : "All";
+  });
   const [statusFilter, setStatusFilter] = useState<StaffStatus | "All">("All");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<StaffUser | null>(null);
 
-  const filteredUsers = users.filter((user) => {
-    if (roleFilter !== "All" && user.role !== roleFilter) return false;
-    if (statusFilter !== "All" && user.status !== statusFilter) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return (
-        user.name.toLowerCase().includes(q) ||
-        user.email.toLowerCase().includes(q) ||
-        user.assignedStation.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    void dispatch(
+      fetchUsers({
+        role: roleFilter,
+        status: statusFilter,
+        search: debouncedSearch,
+      }),
+    );
+  }, [dispatch, roleFilter, statusFilter, debouncedSearch]);
 
   function handleOpenCreate() {
     setEditingUser(null);
@@ -46,6 +76,117 @@ export default function UsersPage() {
   function handleOpenEdit(user: StaffUser) {
     setEditingUser(user);
     setModalOpen(true);
+  }
+
+  async function handleSaveUser(payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password?: string;
+    role: StaffRole;
+    assignedStation: string;
+    status: StaffStatus;
+  }) {
+    if (editingUser) {
+      try {
+        const updated = await dispatch(
+          updateUser({
+            id: editingUser.id,
+            name: payload.name,
+            email: payload.email,
+            phone: payload.phone,
+            ...(payload.password ? { password: payload.password } : {}),
+            role: payload.role,
+            assignedStation: payload.assignedStation,
+            status: payload.status,
+          }),
+        ).unwrap();
+        dispatch(
+          addToast({
+            variant: "success",
+            title: "Staff updated",
+            message: `${updated.name} profile saved.`,
+          }),
+        );
+      } catch (errorMessage) {
+        dispatch(
+          addToast({
+            variant: "error",
+            title: "Update failed",
+            message:
+              typeof errorMessage === "string"
+                ? errorMessage
+                : "Could not update staff member.",
+          }),
+        );
+      }
+      return;
+    }
+
+    if (!payload.password) {
+      return;
+    }
+
+    try {
+      const created = await dispatch(
+        createUser({
+          name: payload.name,
+          email: payload.email,
+          phone: payload.phone === "—" ? undefined : payload.phone,
+          password: payload.password,
+          role: payload.role,
+          assignedStation: payload.assignedStation,
+          status: payload.status,
+        }),
+      ).unwrap();
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Staff member added",
+          message: `${created.name} (${created.role}) created.`,
+        }),
+      );
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Create failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not create staff member.",
+        }),
+      );
+    }
+  }
+
+  async function handleToggleStatus(user: StaffUser) {
+    const nextStatus: StaffStatus =
+      user.status === "Active" ? "Disabled" : "Active";
+
+    try {
+      const updated = await dispatch(
+        toggleUserStatus({ id: user.id, status: nextStatus }),
+      ).unwrap();
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Status updated",
+          message: `${updated.name} is now ${updated.status}.`,
+        }),
+      );
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Status update failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not update user status.",
+        }),
+      );
+    }
   }
 
   return (
@@ -62,6 +203,12 @@ export default function UsersPage() {
         </button>
       }
     >
+      {error && (
+        <div className="mb-4 px-4 py-3 rounded-xl bg-[#FDF2F6] text-[#BE1F54] text-[13px] font-medium">
+          {error}
+        </div>
+      )}
+
       <section className="bg-white rounded-2xl p-6">
         {/* Search & Filters */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
@@ -117,72 +264,82 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.length === 0 ? (
+              {loading && users.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-[13px] text-[#71717A]">
+                    Loading staff members...
+                  </td>
+                </tr>
+              ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-[13px] text-[#71717A]">
                     No staff members match your filters.
                   </td>
                 </tr>
               ) : (
-                filteredUsers.map((user) => (
-                  <tr key={user.id}>
-                    <td className="py-3.5 pr-3">
-                      <div className="flex items-center gap-3">
-                        <AvatarBadge
-                          name={user.name}
-                          tone={user.role === "Admin" ? "primary" : "teal"}
-                        />
-                        <div>
-                          <div className="text-[14px] font-medium text-[#141418]">
-                            {user.name}
-                          </div>
-                          <div className="text-[12px] text-[#71717A]">
-                            {user.email}
+                users.map((user) => {
+                  const isToggling = togglingId === user.id;
+                  return (
+                    <tr key={user.id}>
+                      <td className="py-3.5 pr-3">
+                        <div className="flex items-center gap-3">
+                          <AvatarBadge
+                            name={user.name}
+                            tone={user.role === "Admin" ? "primary" : "teal"}
+                          />
+                          <div>
+                            <div className="text-[14px] font-medium text-[#141418]">
+                              {user.name}
+                            </div>
+                            <div className="text-[12px] text-[#71717A]">
+                              {user.email}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <span className="inline-flex px-2.5 py-1 rounded-md bg-[#F1F1F4] text-[#141418] text-[12px] font-medium">
-                        {user.role}
-                      </span>
-                    </td>
-                    <td className="py-3.5 pr-3 text-[13px] text-[#52525B]">
-                      {user.assignedStation}
-                    </td>
-                    <td className="py-3.5 pr-3 text-[13px] text-[#52525B] tabular-nums">
-                      {user.lastLogin}
-                    </td>
-                    <td className="py-3.5 pr-3">
-                      <StatusPill
-                        label={user.status}
-                        tone={user.status === "Active" ? "positive" : "critical"}
-                      />
-                    </td>
-                    <td className="py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(user)}
-                          className="px-3 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#141418] tactile-press"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleUserStatus(user.id)}
-                          className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tactile-press ${
-                            user.status === "Active"
-                              ? "bg-[#FDF2F6] hover:bg-[#FCE7F3] text-[#BE1F54]"
-                              : "bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[#0F766E]"
-                          }`}
-                        >
-                          {user.status === "Active" ? "Disable" : "Enable"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="py-3.5 pr-3">
+                        <span className="inline-flex px-2.5 py-1 rounded-md bg-[#F1F1F4] text-[#141418] text-[12px] font-medium">
+                          {user.role}
+                        </span>
+                      </td>
+                      <td className="py-3.5 pr-3 text-[13px] text-[#52525B]">
+                        {user.assignedStation}
+                      </td>
+                      <td className="py-3.5 pr-3 text-[13px] text-[#52525B] tabular-nums">
+                        {user.lastLogin}
+                      </td>
+                      <td className="py-3.5 pr-3">
+                        <StatusPill
+                          label={user.status}
+                          tone={user.status === "Active" ? "positive" : "critical"}
+                        />
+                      </td>
+                      <td className="py-3.5 text-right">
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(user)}
+                            className="px-3 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#141418] tactile-press"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isToggling}
+                            onClick={() => void handleToggleStatus(user)}
+                            className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tactile-press disabled:opacity-50 ${
+                              user.status === "Active"
+                                ? "bg-[#FDF2F6] hover:bg-[#FCE7F3] text-[#BE1F54]"
+                                : "bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[#0F766E]"
+                            }`}
+                          >
+                            {user.status === "Active" ? "Disable" : "Enable"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -195,13 +352,7 @@ export default function UsersPage() {
           open={modalOpen}
           editingUser={editingUser}
           onClose={() => setModalOpen(false)}
-          onSave={(payload) => {
-            if (editingUser) {
-              updateUser(editingUser.id, payload);
-            } else {
-              addUser(payload);
-            }
-          }}
+          onSave={(payload) => void handleSaveUser(payload)}
         />
       )}
     </AdminShell>

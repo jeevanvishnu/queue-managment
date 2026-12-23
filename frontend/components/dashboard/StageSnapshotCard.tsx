@@ -7,6 +7,9 @@ import { PillTone, StatusPill } from "@/components/ui/StatusPill";
 
 interface StageSnapshotCardProps {
   tokens: TokenItem[];
+  stageCounts?: Record<TokenStage, number>;
+  loading?: boolean;
+  updatingTokenId?: string | null;
   selectedStage: TokenStage | "All";
   selectedVisitType: VisitType | "All";
   selectedAssigneeFilter: string | null;
@@ -49,6 +52,9 @@ function getNextStage(current: TokenStage): TokenStage | null {
 
 export function StageSnapshotCard({
   tokens,
+  stageCounts: summaryStageCounts,
+  loading = false,
+  updatingTokenId = null,
   selectedStage,
   selectedVisitType,
   selectedAssigneeFilter,
@@ -59,13 +65,15 @@ export function StageSnapshotCard({
 }: StageSnapshotCardProps) {
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  const stageCounts = STAGES.reduce<Record<TokenStage, number>>(
-    (acc, stage) => {
-      acc[stage] = tokens.filter((t) => t.stage === stage).length;
-      return acc;
-    },
-    { Reception: 0, "Vital Signs": 0, Consultation: 0, Completed: 0 }
-  );
+  const stageCounts =
+    summaryStageCounts ??
+    STAGES.reduce<Record<TokenStage, number>>(
+      (acc, stage) => {
+        acc[stage] = tokens.filter((t) => t.stage === stage).length;
+        return acc;
+      },
+      { Reception: 0, "Vital Signs": 0, Consultation: 0, Completed: 0 },
+    );
 
   const filteredTokens = tokens.filter((token) => {
     if (selectedStage !== "All" && token.stage !== selectedStage) return false;
@@ -163,7 +171,13 @@ export function StageSnapshotCard({
             </tr>
           </thead>
           <tbody>
-            {filteredTokens.length === 0 ? (
+            {loading && filteredTokens.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="py-10 text-center text-[13px] text-[#71717A]">
+                  Loading live tokens...
+                </td>
+              </tr>
+            ) : filteredTokens.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-10 text-center text-[13px] text-[#71717A]">
                   No tokens match the current filter.
@@ -230,11 +244,12 @@ export function StageSnapshotCard({
                     <td className="py-3.5 text-right relative">
                       <button
                         type="button"
+                        disabled={updatingTokenId === token.id}
                         onClick={() =>
                           setOpenMenuId(openMenuId === token.id ? null : token.id)
                         }
                         aria-label={`Actions for ${token.tokenNumber}`}
-                        className="w-8 h-8 rounded-lg hover:bg-[#F1F1F4] text-[#52525B] inline-flex items-center justify-center tactile-press"
+                        className="w-8 h-8 rounded-lg hover:bg-[#F1F1F4] text-[#52525B] inline-flex items-center justify-center tactile-press disabled:opacity-50"
                       >
                         ⋮
                       </button>

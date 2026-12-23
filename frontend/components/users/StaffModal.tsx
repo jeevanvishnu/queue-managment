@@ -12,6 +12,7 @@ interface StaffModalProps {
     name: string;
     email: string;
     phone: string;
+    password?: string;
     role: StaffRole;
     assignedStation: string;
     status: StaffStatus;
@@ -51,6 +52,7 @@ export function StaffModal({
       name: name.trim(),
       email: email.trim(),
       phone: phone.trim() || "—",
+      ...(password.trim() ? { password: password.trim() } : {}),
       role,
       assignedStation: assignedStation.trim() || "Unassigned",
       status,
