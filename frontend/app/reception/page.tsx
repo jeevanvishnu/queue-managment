@@ -35,6 +35,9 @@ export default function ReceptionPage() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [vitalModalOpen, setVitalModalOpen] = useState(false);
+  const [tokenModalMode, setTokenModalMode] = useState<"reception" | "doctor">(
+    "reception",
+  );
   const [newPatientName, setNewPatientName] = useState("");
   const [newComments, setNewComments] = useState("");
   const [newDoctorId, setNewDoctorId] = useState<string>("");
@@ -219,6 +222,18 @@ export default function ReceptionPage() {
       return;
     }
 
+    if (tokenModalMode === "reception") {
+      setFormError(null);
+      dispatch(
+        addToast({
+          variant: "info",
+          title: "Reception Token",
+          message: "Reception token creation API is not connected yet.",
+        }),
+      );
+      return;
+    }
+
     try {
       const created = await dispatch(
         createVitalToken({
@@ -232,11 +247,13 @@ export default function ReceptionPage() {
       setNewPatientName("");
       setNewComments("");
       setFormError(null);
-      showNotice(`Created token ${created.tokenNumber} for Vital Counter.`);
+      showNotice(
+        `Created doctor token ${created.tokenNumber} for Vital Counter.`,
+      );
       dispatch(
         addToast({
           variant: "success",
-          title: "Vital token created",
+          title: "Doctor Token created",
           message: `Token ${created.tokenNumber} sent to Vital Signs.`,
         }),
       );
@@ -245,7 +262,7 @@ export default function ReceptionPage() {
       const message =
         typeof errorMessage === "string"
           ? errorMessage
-          : "Could not create vital token.";
+          : "Could not create doctor token.";
       setFormError(message);
       dispatch(
         addToast({
@@ -384,18 +401,20 @@ export default function ReceptionPage() {
 
         {/* Waiting Queue List */}
         <section className="lg:col-span-7 bg-white rounded-2xl p-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 mb-5">
             <div>
               <h2 className="text-[18px] font-medium text-[#141418]">
                 Reception Queue
               </h2>
               <p className="text-[12px] text-[#71717A]">
-                Call, recall, or hold tokens — or create a new token for Vital Signs
+                Call, recall, or hold tokens — or issue a token for Vital Signs
               </p>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
               <button
                 type="button"
+                aria-label={soundEnabled ? "Mute notification tone" : "Unmute notification tone"}
+                title={soundEnabled ? "Tone: On (click to mute)" : "Tone: Muted (click to unmute)"}
                 onClick={() => {
                   const nextState = !soundEnabled;
                   setSoundEnabled(nextState);
@@ -406,30 +425,75 @@ export default function ReceptionPage() {
                     audio.play().catch(() => {});
                   }
                 }}
-                className={`px-3 py-2 rounded-lg text-[12px] font-medium tactile-press ${
+                className={`w-9 h-9 inline-flex items-center justify-center rounded-lg tactile-press ${
                   soundEnabled
                     ? "bg-[#F0FDFA] text-[#0F766E]"
                     : "bg-[#F1F1F4] text-[#71717A]"
                 }`}
               >
-                {soundEnabled ? "Tone: On" : "Tone: Muted"}
+                {soundEnabled ? (
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                  </svg>
+                ) : (
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5" />
+                    <path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7" />
+                    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                    <path d="m2 2 20 20" />
+                  </svg>
+                )}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setFormError(null);
                   setCreatedVitalToken(null);
+                  setTokenModalMode("reception");
                   setVitalModalOpen(true);
                 }}
-                className="px-3.5 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-[13px] font-medium tactile-press"
+                className="px-3 py-2 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[#141418] text-[13px] font-medium whitespace-nowrap tactile-press"
               >
-                + Create Vital Token
+                + Reception Token
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFormError(null);
+                  setCreatedVitalToken(null);
+                  setTokenModalMode("doctor");
+                  setVitalModalOpen(true);
+                }}
+                className="px-3 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-[13px] font-medium whitespace-nowrap tactile-press"
+              >
+                + Doctor Token
               </button>
               <button
                 type="button"
                 disabled={waitingTokens.length === 0 || Boolean(actionTokenId)}
                 onClick={() => void handleCallNext()}
-                className="px-3.5 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
+                className="px-3 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium whitespace-nowrap tactile-press disabled:opacity-50"
               >
                 Call Next
               </button>
@@ -572,18 +636,26 @@ export default function ReceptionPage() {
         </section>
       </div>
 
-      {/* Create Vital Token Modal */}
+      {/* Create Reception / Doctor Token Modal */}
       <ModalDialog
         open={vitalModalOpen}
         onClose={() => {
           setVitalModalOpen(false);
           setCreatedVitalToken(null);
         }}
-        title={createdVitalToken ? "" : "Create Token for Vital Signs"}
+        title={
+          createdVitalToken
+            ? ""
+            : tokenModalMode === "doctor"
+              ? "Create Doctor Token"
+              : "Create Reception Token"
+        }
         subtitle={
           createdVitalToken
             ? undefined
-            : "Issue a new token and send the patient directly to the Vital Signs queue"
+            : tokenModalMode === "doctor"
+              ? "Issue a new doctor token and send the patient directly to the Vital Signs queue"
+              : "Issue a new reception token and send the patient directly to the Vital Signs queue"
         }
       >
         {createdVitalToken ? (
@@ -617,7 +689,11 @@ export default function ReceptionPage() {
             <div className="flex flex-col gap-2 text-[12px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#71717A]">SERVICE</span>
-                <span className="font-medium">Reception</span>
+                <span className="font-medium">
+                  {tokenModalMode === "doctor"
+                    ? "Doctor Consultation"
+                    : "Reception"}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#71717A]">NEXT STAGE</span>
@@ -696,23 +772,25 @@ export default function ReceptionPage() {
             />
           </div>
 
-          <div>
-            <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-              Assign Consulting Doctor
-            </label>
-            <select
-              value={newDoctorId}
-              onChange={(e) => setNewDoctorId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-            >
-              <option value="">Unassigned (assign at Vitals)</option>
-              {doctors.map((doc) => (
-                <option key={doc.id} value={doc.id}>
-                  {doc.name} — {doc.specialty} ({doc.room})
-                </option>
-              ))}
-            </select>
-          </div>
+          {tokenModalMode === "doctor" && (
+            <div>
+              <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                Assign Consulting Doctor
+              </label>
+              <select
+                value={newDoctorId}
+                onChange={(e) => setNewDoctorId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+              >
+                <option value="">Unassigned (assign at Vitals)</option>
+                {doctors.map((doc) => (
+                  <option key={doc.id} value={doc.id}>
+                    {doc.name} — {doc.specialty} ({doc.room})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
             <button
@@ -727,7 +805,11 @@ export default function ReceptionPage() {
               disabled={submitting}
               className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press disabled:opacity-50"
             >
-              {submitting ? "Creating..." : "Create & Send to Vitals"}
+              {submitting
+                ? "Creating..."
+                : tokenModalMode === "doctor"
+                  ? "Create Doctor Token"
+                  : "Create Reception Token"}
             </button>
           </div>
         </form>

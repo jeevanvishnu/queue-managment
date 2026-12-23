@@ -5,7 +5,7 @@ import { StaffShell } from "@/components/StaffShell";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { formatIssuedTime } from "@/lib/formatDate";
+import { formatTimeOnly } from "@/lib/formatDate";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { addToast } from "@/lib/store/slices/toastSlice";
 import {
@@ -257,7 +257,7 @@ export default function VitalsPage() {
                     {activeToken.patientName}
                   </div>
                   <div className="text-[12px] text-[#71717A] tabular-nums">
-                    Issued {formatIssuedTime(activeToken.issuedAt)} • {activeToken.assignedTo}
+                    Issued {formatTimeOnly(activeToken.issuedAt)} • {activeToken.assignedTo}
                   </div>
                 </div>
                 <StatusPill label="Triage" tone="warn" />
@@ -382,7 +382,7 @@ export default function VitalsPage() {
                       </td>
                       <td className="py-3.5 pr-3 text-[13px] text-[#52525B] tabular-nums">
                         <div className="font-medium text-[#141418]">
-                          {formatIssuedTime(token.issuedAt)}
+                          {formatTimeOnly(token.issuedAt)}
                         </div>
                         <div className="text-[11px] text-[#71717A]">
                           {token.waitMinutes}m wait

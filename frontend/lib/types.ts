@@ -71,6 +71,13 @@ export interface KioskDevice {
   lastHeartbeat: string;
 }
 
+export type KioskAdsLayoutMode =
+  | "Split Screen"
+  | "Side by Side"
+  | "Bottom Banner"
+  | "Full Screen"
+  | "Off";
+
 export interface KioskConfig {
   headline: string;
   showLogo: boolean;
@@ -78,6 +85,8 @@ export interface KioskConfig {
   enableAppointment: boolean;
   footerNote: string;
   languages: string[];
+  adsScreenText: string;
+  adsLayoutMode: KioskAdsLayoutMode;
 }
 
 export interface TvDevice {

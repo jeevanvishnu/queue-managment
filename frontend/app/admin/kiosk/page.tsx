@@ -6,7 +6,7 @@ import { useClinicStore } from "@/components/ClinicProvider";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { KioskPreviewCard } from "@/components/kiosk/KioskPreviewCard";
 import { TvPreviewCard } from "@/components/kiosk/TvPreviewCard";
-import { TvLayoutMode } from "@/lib/types";
+import { KioskAdsLayoutMode, TvLayoutMode } from "@/lib/types";
 
 type ActiveTab = "kiosk" | "tv" | "ads";
 
@@ -283,6 +283,42 @@ export default function KioskManagementPage() {
                   onChange={(e) => updateKioskConfig({ footerNote: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                    Ads Screen Text
+                  </label>
+                  <input
+                    type="text"
+                    value={kioskConfig.adsScreenText}
+                    onChange={(e) => updateKioskConfig({ adsScreenText: e.target.value })}
+                    placeholder="Enter promotional or ads message"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                    Ads Screen Layout
+                  </label>
+                  <select
+                    value={kioskConfig.adsLayoutMode}
+                    onChange={(e) =>
+                      updateKioskConfig({
+                        adsLayoutMode: e.target.value as KioskAdsLayoutMode,
+                      })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                  >
+                    <option value="Split Screen">Split Screen</option>
+                    <option value="Side by Side">Side by Side</option>
+                    <option value="Bottom Banner">Bottom Banner</option>
+                    <option value="Full Screen">Full Screen (Idle)</option>
+                    <option value="Off">Off</option>
+                  </select>
+                </div>
               </div>
             </section>
           </div>

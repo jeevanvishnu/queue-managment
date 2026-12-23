@@ -379,6 +379,8 @@ export const INITIAL_KIOSK_CONFIG: KioskConfig = {
   enableAppointment: true,
   footerNote: "Please remain seated in the waiting lounge until your token is called.",
   languages: ["English", "Arabic"],
+  adsScreenText: "Seasonal Flu Vaccination Available — Ask Reception for Details.",
+  adsLayoutMode: "Split Screen",
 };
 
 export const INITIAL_TV_DEVICES: TvDevice[] = [
