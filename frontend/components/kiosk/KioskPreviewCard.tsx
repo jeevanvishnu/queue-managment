@@ -55,9 +55,6 @@ export function KioskPreviewCard({ config }: KioskPreviewCardProps) {
           <h4 className="text-[20px] font-medium text-[#141418] tracking-[-0.02em]">
             {config.headline || "Welcome"}
           </h4>
-          <p className="text-[13px] text-[#52525B] mt-1.5 max-w-xs mx-auto">
-            {config.subtitle}
-          </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
             {config.enableWalkIn && (
@@ -66,11 +63,6 @@ export function KioskPreviewCard({ config }: KioskPreviewCardProps) {
                 <div className="text-[11px] text-white/85 mt-1">
                   Get a new queue token
                 </div>
-                {config.showEstimatedWait && (
-                  <div className="mt-3 text-[11px] font-mono tabular-nums bg-white/15 inline-block px-2 py-0.5 rounded">
-                    Est. 12 min
-                  </div>
-                )}
               </div>
             )}
 
@@ -80,11 +72,6 @@ export function KioskPreviewCard({ config }: KioskPreviewCardProps) {
                 <div className="text-[11px] text-white/85 mt-1">
                   Check in with booking ID
                 </div>
-                {config.showEstimatedWait && (
-                  <div className="mt-3 text-[11px] font-mono tabular-nums bg-white/15 inline-block px-2 py-0.5 rounded">
-                    Priority lane
-                  </div>
-                )}
               </div>
             )}
 
@@ -100,11 +87,6 @@ export function KioskPreviewCard({ config }: KioskPreviewCardProps) {
           <p className="text-[11px] text-[#71717A] leading-snug">
             {config.footerNote}
           </p>
-          {config.showQrCode && (
-            <div className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] text-[10px] font-mono text-[#141418] shrink-0">
-              QR TRACK
-            </div>
-          )}
         </div>
       </div>
     </div>

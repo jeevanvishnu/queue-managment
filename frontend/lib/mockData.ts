@@ -370,32 +370,13 @@ export const INITIAL_KIOSKS: KioskDevice[] = [
     enabled: true,
     lastHeartbeat: "Just now",
   },
-  {
-    id: "kiosk-2",
-    name: "Express Check-in 02",
-    location: "East Wing Reception",
-    online: true,
-    enabled: true,
-    lastHeartbeat: "12s ago",
-  },
-  {
-    id: "kiosk-3",
-    name: "Outpatient Annex Kiosk",
-    location: "Building B Lobby",
-    online: false,
-    enabled: false,
-    lastHeartbeat: "2h ago",
-  },
 ];
 
 export const INITIAL_KIOSK_CONFIG: KioskConfig = {
   headline: "Welcome to Starcare Medical Centre",
-  subtitle: "Tap an option below to receive your queue token",
   showLogo: true,
   enableWalkIn: true,
   enableAppointment: true,
-  showEstimatedWait: true,
-  showQrCode: true,
   footerNote: "Please remain seated in the waiting lounge until your token is called.",
   languages: ["English", "Arabic"],
 };
@@ -405,20 +386,6 @@ export const INITIAL_TV_DEVICES: TvDevice[] = [
     id: "tv-1",
     name: "Main Lobby Display 55\"",
     zone: "All Stages",
-    online: true,
-    enabled: true,
-  },
-  {
-    id: "tv-2",
-    name: "Vitals Waiting Area TV",
-    zone: "Vitals Only",
-    online: true,
-    enabled: true,
-  },
-  {
-    id: "tv-3",
-    name: "Consultation Wing Corridor",
-    zone: "Doctors Wing",
     online: true,
     enabled: true,
   },

@@ -73,12 +73,9 @@ export interface KioskDevice {
 
 export interface KioskConfig {
   headline: string;
-  subtitle: string;
   showLogo: boolean;
   enableWalkIn: boolean;
   enableAppointment: boolean;
-  showEstimatedWait: boolean;
-  showQrCode: boolean;
   footerNote: string;
   languages: string[];
 }
