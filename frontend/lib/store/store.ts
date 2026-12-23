@@ -1,10 +1,14 @@
 import { configureStore, createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { authReducer } from "./slices/authSlice";
 import { dashboardReducer } from "./slices/dashboardSlice";
+import { doctorConsoleReducer } from "./slices/doctorConsoleSlice";
+import { doctorsReducer } from "./slices/doctorsSlice";
 import { realtimeReducer } from "./slices/realtimeSlice";
+import { receptionReducer } from "./slices/receptionSlice";
 import { rolesReducer } from "./slices/rolesSlice";
 import { toastReducer } from "./slices/toastSlice";
 import { usersReducer } from "./slices/usersSlice";
+import { vitalsReducer } from "./slices/vitalsSlice";
 
 interface AppFoundationState {
   wsConnected: boolean;
@@ -35,10 +39,14 @@ export function makeStore() {
       app: appSlice.reducer,
       auth: authReducer,
       dashboard: dashboardReducer,
+      doctorConsole: doctorConsoleReducer,
+      doctors: doctorsReducer,
       realtime: realtimeReducer,
+      reception: receptionReducer,
       roles: rolesReducer,
       toast: toastReducer,
       users: usersReducer,
+      vitals: vitalsReducer,
     },
   });
 }

@@ -41,6 +41,7 @@ export interface AuthUser {
   assignedStation: string;
   status: StaffStatus;
   lastLoginAt: string | null;
+  linkedDoctorId?: string;
 }
 
 export interface AuthMePayload {

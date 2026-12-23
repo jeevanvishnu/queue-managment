@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/AdminShell";
-import { useClinicStore } from "@/components/ClinicProvider";
+import { DoctorModal } from "@/components/doctors/DoctorModal";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { PillTone, StatusPill } from "@/components/ui/StatusPill";
-import { DoctorModal } from "@/components/doctors/DoctorModal";
-import { DoctorAvailability, DoctorProfile } from "@/lib/types";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import {
+  createDoctor,
+  deleteDoctor,
+  fetchDoctors,
+  updateDoctor,
+} from "@/lib/store/slices/doctorsSlice";
+import { addToast } from "@/lib/store/slices/toastSlice";
+import { fetchUsers } from "@/lib/store/slices/usersSlice";
+import type { DoctorAvailability, DoctorProfile } from "@/lib/types";
 
 function getDoctorTone(status: DoctorAvailability): PillTone {
   switch (status) {
@@ -24,52 +32,158 @@ function getDoctorTone(status: DoctorAvailability): PillTone {
 }
 
 export default function DoctorsPage() {
-  const { doctors, users, tokens, addDoctor, updateDoctor, deleteDoctor } =
-    useClinicStore();
+  const dispatch = useAppDispatch();
+  const { summary, items: doctors, loading, deletingId, error } = useAppSelector(
+    (state) => state.doctors,
+  );
+  const doctorUsers = useAppSelector((state) =>
+    state.users.items.filter((u) => u.role === "Doctor"),
+  );
+  const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
+  const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<DoctorAvailability | "All">("All");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<DoctorAvailability | "All">(
+    "All",
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDoctor, setEditingDoctor] = useState<DoctorProfile | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DoctorProfile | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const doctorUsers = users.filter((u) => u.role === "Doctor");
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const filteredDoctors = doctors.filter((doc) => {
-    if (statusFilter !== "All" && doc.status !== statusFilter) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      return (
-        doc.name.toLowerCase().includes(q) ||
-        doc.specialty.toLowerCase().includes(q) ||
-        doc.room.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
+  useEffect(() => {
+    void dispatch(
+      fetchDoctors({
+        status: statusFilter,
+        search: debouncedSearch,
+      }),
+    );
+  }, [dispatch, statusFilter, debouncedSearch, doctorVersion, tokenVersion]);
 
-  function getQueueCount(doctorId: string): number {
-    return tokens.filter(
-      (t) => t.doctorId === doctorId && t.stage === "Consultation" && t.status !== "Completed"
-    ).length;
-  }
+  useEffect(() => {
+    void dispatch(fetchUsers({ role: "Doctor" }));
+  }, [dispatch]);
 
-  function handleConfirmDelete() {
-    if (!deleteTarget) return;
-    const result = deleteDoctor(deleteTarget.id);
-    if (!result.ok) {
-      setDeleteError(result.reason ?? "Unable to delete doctor.");
+  async function handleSaveDoctor(payload: Omit<DoctorProfile, "id">) {
+    if (editingDoctor) {
+      try {
+        const updated = await dispatch(
+          updateDoctor({
+            id: editingDoctor.id,
+            name: payload.name,
+            qualification: payload.qualification,
+            specialty: payload.specialty,
+            room: payload.room,
+            shiftHours: payload.shiftHours,
+            status: payload.status,
+            linkedUserId: payload.linkedUserId ?? null,
+          }),
+        ).unwrap();
+        dispatch(
+          addToast({
+            variant: "success",
+            title: "Doctor updated",
+            message: `${updated.name} profile saved.`,
+          }),
+        );
+        void dispatch(
+          fetchDoctors({ status: statusFilter, search: debouncedSearch }),
+        );
+      } catch (errorMessage) {
+        dispatch(
+          addToast({
+            variant: "error",
+            title: "Update failed",
+            message:
+              typeof errorMessage === "string"
+                ? errorMessage
+                : "Could not update doctor profile.",
+          }),
+        );
+      }
       return;
     }
-    setDeleteTarget(null);
-    setDeleteError(null);
+
+    try {
+      const created = await dispatch(
+        createDoctor({
+          name: payload.name,
+          qualification: payload.qualification,
+          specialty: payload.specialty,
+          room: payload.room,
+          shiftHours: payload.shiftHours,
+          status: payload.status,
+          linkedUserId: payload.linkedUserId ?? null,
+        }),
+      ).unwrap();
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Doctor added",
+          message: `${created.name} added to directory.`,
+        }),
+      );
+      void dispatch(
+        fetchDoctors({ status: statusFilter, search: debouncedSearch }),
+      );
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Create failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not create doctor profile.",
+        }),
+      );
+    }
   }
 
-  const availableCount = doctors.filter((d) => d.status === "Available").length;
-  const consultingCount = doctors.filter((d) => d.status === "In Consultation").length;
-  const awayCount = doctors.filter(
-    (d) => d.status === "On Break" || d.status === "Offline"
-  ).length;
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    try {
+      await dispatch(deleteDoctor(deleteTarget.id)).unwrap();
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Doctor removed",
+          message: `${deleteTarget.name} has been deleted.`,
+        }),
+      );
+      setDeleteTarget(null);
+      setDeleteError(null);
+      void dispatch(
+        fetchDoctors({ status: statusFilter, search: debouncedSearch }),
+      );
+    } catch (errorMessage) {
+      const reason =
+        typeof errorMessage === "string"
+          ? errorMessage
+          : "Unable to delete doctor.";
+      setDeleteError(reason);
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Delete blocked",
+          message: reason,
+        }),
+      );
+    }
+  }
+
+  const totalDoctors = summary?.totalDoctors ?? doctors.length;
+  const availableCount = summary?.availableNow ?? 0;
+  const consultingCount = summary?.inConsultation ?? 0;
+  const awayCount = summary?.onBreakOrOffline ?? 0;
 
   return (
     <AdminShell
@@ -88,12 +202,18 @@ export default function DoctorsPage() {
         </button>
       }
     >
+      {error && (
+        <div className="mb-4 px-4 py-3 rounded-xl bg-[#FDF2F6] text-[#BE1F54] text-[13px] font-medium">
+          {error}
+        </div>
+      )}
+
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         <div className="bg-white rounded-2xl p-5">
           <div className="text-[12px] font-medium text-[#71717A]">Total Doctors</div>
           <div className="text-[28px] font-normal text-[#141418] tabular-nums mt-1">
-            {doctors.length}
+            {totalDoctors}
           </div>
         </div>
         <div className="bg-white rounded-2xl p-5">
@@ -120,22 +240,22 @@ export default function DoctorsPage() {
       <section className="bg-white rounded-2xl p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
           <div className="flex items-center gap-2 flex-wrap">
-            {(["All", "Available", "In Consultation", "On Break", "Offline"] as const).map(
-              (status) => (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tactile-press ${
-                    statusFilter === status
-                      ? "bg-[#141418] text-white"
-                      : "bg-[#F1F1F4] text-[#52525B] hover:text-[#141418]"
-                  }`}
-                >
-                  {status}
-                </button>
-              )
-            )}
+            {(
+              ["All", "Available", "In Consultation", "On Break", "Offline"] as const
+            ).map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tactile-press ${
+                  statusFilter === status
+                    ? "bg-[#141418] text-white"
+                    : "bg-[#F1F1F4] text-[#52525B] hover:text-[#141418]"
+                }`}
+              >
+                {status}
+              </button>
+            ))}
           </div>
 
           <input
@@ -160,15 +280,21 @@ export default function DoctorsPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredDoctors.length === 0 ? (
+              {loading && doctors.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-[13px] text-[#71717A]">
+                    Loading doctors...
+                  </td>
+                </tr>
+              ) : doctors.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-[13px] text-[#71717A]">
                     No doctors found matching your criteria.
                   </td>
                 </tr>
               ) : (
-                filteredDoctors.map((doc) => {
-                  const queueCount = getQueueCount(doc.id);
+                doctors.map((doc) => {
+                  const queueCount = doc.queueLoad;
                   return (
                     <tr key={doc.id}>
                       <td className="py-3.5 pr-3">
@@ -219,11 +345,12 @@ export default function DoctorsPage() {
                           </button>
                           <button
                             type="button"
+                            disabled={deletingId === doc.id}
                             onClick={() => {
                               setDeleteError(null);
                               setDeleteTarget(doc);
                             }}
-                            className="px-3 py-1.5 rounded-lg bg-[#FDF2F6] hover:bg-[#FCE7F3] text-[12px] font-medium text-[#BE1F54] tactile-press"
+                            className="px-3 py-1.5 rounded-lg bg-[#FDF2F6] hover:bg-[#FCE7F3] text-[12px] font-medium text-[#BE1F54] tactile-press disabled:opacity-50"
                           >
                             Delete
                           </button>
@@ -245,13 +372,7 @@ export default function DoctorsPage() {
           editingDoctor={editingDoctor}
           doctorUsers={doctorUsers}
           onClose={() => setModalOpen(false)}
-          onSave={(payload) => {
-            if (editingDoctor) {
-              updateDoctor(editingDoctor.id, payload);
-            } else {
-              addDoctor(payload);
-            }
-          }}
+          onSave={(payload) => void handleSaveDoctor(payload)}
         />
       )}
 
@@ -290,10 +411,11 @@ export default function DoctorsPage() {
             </button>
             <button
               type="button"
-              onClick={handleConfirmDelete}
-              className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-[13px] font-medium text-white tactile-press"
+              disabled={Boolean(deletingId)}
+              onClick={() => void handleConfirmDelete()}
+              className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-[13px] font-medium text-white tactile-press disabled:opacity-50"
             >
-              Confirm Delete
+              {deletingId ? "Deleting..." : "Confirm Delete"}
             </button>
           </div>
         </div>

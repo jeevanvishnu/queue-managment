@@ -3,50 +3,64 @@
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { StaffShell } from "@/components/StaffShell";
-import { useClinicStore } from "@/components/ClinicProvider";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { TokenItem, VisitType } from "@/lib/types";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import {
+  callToken,
+  createVitalToken,
+  deleteToken,
+  fetchReceptionDoctors,
+  fetchReceptionQueue,
+  fetchReceptionSummary,
+  holdToken,
+  recallToken,
+} from "@/lib/store/slices/receptionSlice";
+import { addToast } from "@/lib/store/slices/toastSlice";
+import type { TokenItem, VisitType } from "@/lib/types";
 
 export default function ReceptionPage() {
+  const dispatch = useAppDispatch();
   const {
-    tokens,
+    summary,
+    queue,
+    appointmentWaitingCount,
     doctors,
-    callToken,
-    holdToken,
-    removeToken,
-    createVitalToken,
-  } = useClinicStore();
+    loading,
+    submitting,
+    actionTokenId,
+    error,
+  } = useAppSelector((state) => state.reception);
+  const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [vitalModalOpen, setVitalModalOpen] = useState(false);
   const [newPatientName, setNewPatientName] = useState("");
   const [newComments, setNewComments] = useState("");
-  const [newDoctorId, setNewDoctorId] = useState<string>(doctors[0]?.id ?? "");
+  const [newDoctorId, setNewDoctorId] = useState<string>("");
   const [formError, setFormError] = useState<string | null>(null);
   const [createdVitalToken, setCreatedVitalToken] = useState<TokenItem | null>(
-    null
+    null,
   );
   const [typeFilter, setTypeFilter] = useState<VisitType | "All">("All");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const seenAppointmentIdsRef = useRef<Set<string> | null>(null);
 
-  const receptionTokens = tokens.filter((t) => t.stage === "Reception");
-  const activeToken =
-    receptionTokens.find((t) => t.status === "In Progress") ?? null;
-  const waitingTokens = receptionTokens.filter((t) => t.status !== "In Progress");
-  const appointmentWaitingCount = waitingTokens.filter(
-    (t) => t.visitType === "Appointment"
-  ).length;
-  const displayedTokens = waitingTokens.filter((t) =>
-    typeFilter === "All" ? true : t.visitType === typeFilter
-  );
-  const sentToVitalsCount = tokens.filter(
-    (t) =>
-      t.stage === "Vital Signs" ||
-      t.stage === "Consultation" ||
-      t.stage === "Completed"
-  ).length;
+  useEffect(() => {
+    void dispatch(fetchReceptionDoctors());
+  }, [dispatch]);
+
+  useEffect(() => {
+    void dispatch(fetchReceptionSummary());
+    void dispatch(fetchReceptionQueue(typeFilter));
+  }, [dispatch, typeFilter, tokenVersion]);
+
+  const activeToken = queue.find((t) => t.status === "In Progress") ?? null;
+  const waitingTokens = queue.filter((t) => t.status !== "In Progress");
+  const waitingCount = summary?.waitingAtReception ?? waitingTokens.length;
+  const nowCallingNumber =
+    summary?.nowCalling ?? (activeToken ? activeToken.tokenNumber : null);
+  const sentToVitalsCount = summary?.sentToVitalSigns ?? 0;
 
   function playAppointmentTone() {
     if (!soundEnabled) return;
@@ -55,8 +69,8 @@ export default function ReceptionPage() {
   }
 
   useEffect(() => {
-    const currentAppointmentIds = tokens
-      .filter((t) => t.stage === "Reception" && t.visitType === "Appointment")
+    const currentAppointmentIds = queue
+      .filter((t) => t.visitType === "Appointment")
       .map((t) => t.id);
 
     if (seenAppointmentIdsRef.current === null) {
@@ -65,51 +79,182 @@ export default function ReceptionPage() {
     }
 
     const hasNewAppointment = currentAppointmentIds.some(
-      (id) => !seenAppointmentIdsRef.current?.has(id)
+      (id) => !seenAppointmentIdsRef.current?.has(id),
     );
     seenAppointmentIdsRef.current = new Set(currentAppointmentIds);
 
     if (hasNewAppointment && soundEnabled) {
       const audio = new Audio(
-        "/Notification/mixkit-software-interface-start-2574.wav"
+        "/Notification/mixkit-software-interface-start-2574.wav",
       );
       audio.play().catch(() => {});
     }
-  }, [tokens, soundEnabled]);
+  }, [queue, soundEnabled]);
 
   function showNotice(message: string) {
     setNotice(message);
-    setTimeout(() => setNotice(null), 3500);
+    window.setTimeout(() => setNotice(null), 3500);
   }
 
-  function handleCallNext() {
-    const pool = displayedTokens.length > 0 ? displayedTokens : waitingTokens;
-    const next = pool.find((t) => t.status !== "On Hold") ?? pool[0];
-    if (!next) return;
-    callToken(next.id);
-    if (next.visitType === "Appointment") {
-      playAppointmentTone();
+  function refreshReceptionData() {
+    void dispatch(fetchReceptionSummary());
+    void dispatch(fetchReceptionQueue(typeFilter));
+  }
+
+  async function handleCallToken(token: TokenItem) {
+    try {
+      const updated = await dispatch(callToken({ id: token.id })).unwrap();
+      if (token.visitType === "Appointment") {
+        playAppointmentTone();
+      }
+      showNotice(`Calling token ${updated.tokenNumber} to Reception.`);
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Calling token",
+          message: `Token ${updated.tokenNumber} is now in progress.`,
+        }),
+      );
+      refreshReceptionData();
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Call failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not call token.",
+        }),
+      );
     }
-    showNotice(`Calling token ${next.tokenNumber} to Reception.`);
   }
 
-  function handleCreateVitalSubmit(event: React.FormEvent) {
+  async function handleCallNext() {
+    const next =
+      waitingTokens.find((t) => t.status !== "On Hold") ?? waitingTokens[0];
+    if (!next) return;
+    await handleCallToken(next);
+  }
+
+  async function handleRecallToken(token: TokenItem) {
+    try {
+      await dispatch(recallToken(token.id)).unwrap();
+      showNotice(`Recalled token ${token.tokenNumber} on TV display.`);
+      dispatch(
+        addToast({
+          variant: "info",
+          message: `Recalled token ${token.tokenNumber}.`,
+        }),
+      );
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Recall failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not recall token.",
+        }),
+      );
+    }
+  }
+
+  async function handleHoldToken(token: TokenItem) {
+    try {
+      await dispatch(holdToken(token.id)).unwrap();
+      showNotice(`Token ${token.tokenNumber} placed on hold.`);
+      dispatch(
+        addToast({
+          variant: "info",
+          message: `Token ${token.tokenNumber} placed on hold.`,
+        }),
+      );
+      refreshReceptionData();
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Hold failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not place token on hold.",
+        }),
+      );
+    }
+  }
+
+  async function handleDeleteToken(token: TokenItem) {
+    try {
+      await dispatch(deleteToken(token.id)).unwrap();
+      showNotice(`Token ${token.tokenNumber} removed from queue.`);
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Token removed",
+          message: `Token ${token.tokenNumber} removed from queue.`,
+        }),
+      );
+      refreshReceptionData();
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Remove failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not remove token.",
+        }),
+      );
+    }
+  }
+
+  async function handleCreateVitalSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!newPatientName.trim()) {
       setFormError("Patient name is required.");
       return;
     }
-    const created = createVitalToken({
-      patientName: newPatientName,
-      mobile: newComments.trim() || "Reception",
-      visitType: "Walk-in",
-      doctorId: newDoctorId || doctors[0]?.id || "",
-    });
-    setCreatedVitalToken(created);
-    setNewPatientName("");
-    setNewComments("");
-    setFormError(null);
-    showNotice(`Created token ${created.tokenNumber} for Vital Counter.`);
+
+    try {
+      const created = await dispatch(
+        createVitalToken({
+          patientName: newPatientName.trim(),
+          comments: newComments.trim() || undefined,
+          visitType: "Walk-in",
+          doctorId: newDoctorId || undefined,
+        }),
+      ).unwrap();
+      setCreatedVitalToken(created);
+      setNewPatientName("");
+      setNewComments("");
+      setFormError(null);
+      showNotice(`Created token ${created.tokenNumber} for Vital Counter.`);
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Vital token created",
+          message: `Token ${created.tokenNumber} sent to Vital Signs.`,
+        }),
+      );
+      refreshReceptionData();
+    } catch (errorMessage) {
+      const message =
+        typeof errorMessage === "string"
+          ? errorMessage
+          : "Could not create vital token.";
+      setFormError(message);
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Create failed",
+          message,
+        }),
+      );
+    }
   }
 
   return (
@@ -118,6 +263,12 @@ export default function ReceptionPage() {
       subtitle="Call, recall, or hold tokens, assign a doctor, or create a token directly for Vital Signs"
       roleLabel="Receptionist"
     >
+      {error && (
+        <div className="mb-4 px-4 py-3 rounded-xl bg-[#FDF2F6] text-[#BE1F54] text-[13px] font-medium">
+          {error}
+        </div>
+      )}
+
       {notice && (
         <div className="mb-4 px-4 py-3 rounded-xl bg-[#F0FDFA] text-[#0F766E] text-[13px] font-medium">
           {notice}
@@ -131,13 +282,13 @@ export default function ReceptionPage() {
             Waiting at Reception
           </div>
           <div className="text-[32px] font-normal text-[#141418] tabular-nums mt-1">
-            {waitingTokens.length}
+            {waitingCount}
           </div>
         </div>
         <div className="bg-white rounded-2xl p-5">
           <div className="text-[12px] font-medium text-[#71717A]">Now Calling</div>
           <div className="font-mono text-[32px] font-medium text-[#DB2C66] tabular-nums mt-1">
-            {activeToken ? activeToken.tokenNumber : "—"}
+            {nowCallingNumber ?? "—"}
           </div>
         </div>
         <div className="bg-white rounded-2xl p-5">
@@ -190,32 +341,25 @@ export default function ReceptionPage() {
               <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    showNotice(
-                      `Recalled token ${activeToken.tokenNumber} on TV display.`
-                    )
-                  }
-                  className="py-2.5 px-3 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[13px] font-medium text-[#141418] tactile-press"
+                  disabled={actionTokenId === activeToken.id}
+                  onClick={() => void handleRecallToken(activeToken)}
+                  className="py-2.5 px-3 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[13px] font-medium text-[#141418] tactile-press disabled:opacity-50"
                 >
                   Recall
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    holdToken(activeToken.id);
-                    showNotice(`Token ${activeToken.tokenNumber} placed on hold.`);
-                  }}
-                  className="py-2.5 px-3 rounded-lg bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[13px] font-medium text-[#B45309] tactile-press"
+                  disabled={actionTokenId === activeToken.id}
+                  onClick={() => void handleHoldToken(activeToken)}
+                  className="py-2.5 px-3 rounded-lg bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[13px] font-medium text-[#B45309] tactile-press disabled:opacity-50"
                 >
                   Hold
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    removeToken(activeToken.id);
-                    showNotice(`Token ${activeToken.tokenNumber} removed from queue.`);
-                  }}
-                  className="py-2.5 px-3 rounded-lg bg-[#FDF2F6] hover:bg-[#FCE7F3] text-[13px] font-medium text-[#BE1F54] tactile-press"
+                  disabled={actionTokenId === activeToken.id}
+                  onClick={() => void handleDeleteToken(activeToken)}
+                  className="py-2.5 px-3 rounded-lg bg-[#FDF2F6] hover:bg-[#FCE7F3] text-[13px] font-medium text-[#BE1F54] tactile-press disabled:opacity-50"
                 >
                   Remove
                 </button>
@@ -228,8 +372,8 @@ export default function ReceptionPage() {
               </p>
               <button
                 type="button"
-                disabled={waitingTokens.length === 0}
-                onClick={handleCallNext}
+                disabled={waitingTokens.length === 0 || Boolean(actionTokenId)}
+                onClick={() => void handleCallNext()}
                 className="px-5 py-2.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
               >
                 Call Next Token
@@ -283,8 +427,8 @@ export default function ReceptionPage() {
               </button>
               <button
                 type="button"
-                disabled={waitingTokens.length === 0}
-                onClick={handleCallNext}
+                disabled={waitingTokens.length === 0 || Boolean(actionTokenId)}
+                onClick={() => void handleCallNext()}
                 className="px-3.5 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
               >
                 Call Next
@@ -328,14 +472,20 @@ export default function ReceptionPage() {
                 </tr>
               </thead>
               <tbody>
-                {displayedTokens.length === 0 ? (
+                {loading && waitingTokens.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-10 text-center text-[13px] text-[#71717A]">
+                      Loading reception queue...
+                    </td>
+                  </tr>
+                ) : waitingTokens.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="py-10 text-center text-[13px] text-[#71717A]">
                       No patients waiting at Reception.
                     </td>
                   </tr>
                 ) : (
-                  displayedTokens.map((token) => {
+                  waitingTokens.map((token) => {
                     const isAppointment = token.visitType === "Appointment";
                     return (
                       <tr
@@ -388,37 +538,24 @@ export default function ReceptionPage() {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                callToken(token.id);
-                                if (isAppointment) {
-                                  playAppointmentTone();
-                                }
-                                showNotice(`Calling token ${token.tokenNumber}.`);
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-[12px] font-medium text-white tactile-press"
+                              disabled={actionTokenId === token.id}
+                              onClick={() => void handleCallToken(token)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-[12px] font-medium text-white tactile-press disabled:opacity-50"
                             >
                               Call
                             </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              showNotice(
-                                `Recalled token ${token.tokenNumber} on TV display.`
-                              )
-                            }
-                            className="px-2.5 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#141418] tactile-press"
+                            disabled={actionTokenId === token.id}
+                            onClick={() => void handleRecallToken(token)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#141418] tactile-press disabled:opacity-50"
                           >
                             Recall
                           </button>
                           <button
                             type="button"
-                            disabled={token.status === "On Hold"}
-                            onClick={() => {
-                              holdToken(token.id);
-                              showNotice(
-                                `Token ${token.tokenNumber} placed on hold.`
-                              );
-                            }}
+                            disabled={token.status === "On Hold" || actionTokenId === token.id}
+                            onClick={() => void handleHoldToken(token)}
                             className="px-2.5 py-1.5 rounded-lg bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[12px] font-medium text-[#B45309] tactile-press disabled:opacity-50"
                           >
                             Hold
@@ -568,6 +705,7 @@ export default function ReceptionPage() {
               onChange={(e) => setNewDoctorId(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
             >
+              <option value="">Unassigned (assign at Vitals)</option>
               {doctors.map((doc) => (
                 <option key={doc.id} value={doc.id}>
                   {doc.name} — {doc.specialty} ({doc.room})
@@ -586,9 +724,10 @@ export default function ReceptionPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press"
+              disabled={submitting}
+              className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press disabled:opacity-50"
             >
-              Create & Send to Vitals
+              {submitting ? "Creating..." : "Create & Send to Vitals"}
             </button>
           </div>
         </form>

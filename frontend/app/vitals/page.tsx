@@ -1,58 +1,190 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StaffShell } from "@/components/StaffShell";
-import { useClinicStore } from "@/components/ClinicProvider";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { StatusPill } from "@/components/ui/StatusPill";
-import { TokenItem } from "@/lib/types";
+import { formatIssuedTime } from "@/lib/formatDate";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import { addToast } from "@/lib/store/slices/toastSlice";
+import {
+  callVitalsToken,
+  fetchVitalsDoctors,
+  fetchVitalsQueue,
+  fetchVitalsSummary,
+  holdVitalsToken,
+  recallVitalsToken,
+  transferVitalsToken,
+} from "@/lib/store/slices/vitalsSlice";
+import type { TokenItem } from "@/lib/types";
 
 export default function VitalsPage() {
+  const dispatch = useAppDispatch();
   const {
-    tokens,
+    summary,
+    queue,
     doctors,
-    callToken,
-    holdToken,
-    transferToDoctor,
-  } = useClinicStore();
+    loading,
+    transferring,
+    actionTokenId,
+    error,
+  } = useAppSelector((state) => state.vitals);
+  const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [transferToken, setTransferToken] = useState<TokenItem | null>(null);
-  const [transferDoctorId, setTransferDoctorId] = useState<string>(
-    doctors[0]?.id ?? ""
-  );
+  const [transferDoctorId, setTransferDoctorId] = useState<string>("");
 
-  const vitalsTokens = tokens.filter((t) => t.stage === "Vital Signs");
-  const activeToken =
-    vitalsTokens.find((t) => t.status === "In Progress") ?? null;
-  const waitingTokens = vitalsTokens.filter((t) => t.status !== "In Progress");
-  const forwardedCount = tokens.filter(
-    (t) => t.stage === "Consultation" || t.stage === "Completed"
-  ).length;
+  useEffect(() => {
+    void dispatch(fetchVitalsDoctors());
+  }, [dispatch]);
+
+  useEffect(() => {
+    void dispatch(fetchVitalsSummary());
+    void dispatch(fetchVitalsQueue());
+  }, [dispatch, tokenVersion]);
+
+  const activeToken = queue.find((t) => t.status === "In Progress") ?? null;
+  const waitingTokens = queue.filter((t) => t.status !== "In Progress");
+  const waitingCount = summary?.waitingForVitals ?? waitingTokens.length;
+  const inProgressNumber =
+    summary?.inProgress ?? (activeToken ? activeToken.tokenNumber : null);
+  const forwardedCount = summary?.forwardedToDoctors ?? 0;
 
   function showNotice(message: string) {
     setNotice(message);
-    setTimeout(() => setNotice(null), 3500);
+    window.setTimeout(() => setNotice(null), 3500);
   }
 
-  function handleCallNext() {
+  function refreshVitalsData() {
+    void dispatch(fetchVitalsSummary());
+    void dispatch(fetchVitalsQueue());
+  }
+
+  async function handleCallToken(token: TokenItem) {
+    try {
+      const updated = await dispatch(callVitalsToken(token.id)).unwrap();
+      showNotice(`Calling token ${updated.tokenNumber} to Vital Signs.`);
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Calling token",
+          message: `Token ${updated.tokenNumber} called to Vital Signs.`,
+        }),
+      );
+      refreshVitalsData();
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Call failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not call token.",
+        }),
+      );
+    }
+  }
+
+  async function handleCallNext() {
     const next =
       waitingTokens.find((t) => t.status !== "On Hold") ?? waitingTokens[0];
     if (!next) return;
-    callToken(next.id);
-    showNotice(`Calling token ${next.tokenNumber} to Vital Signs.`);
+    await handleCallToken(next);
   }
 
-  function handleConfirmTransfer(event: React.FormEvent) {
+  async function handleRecallToken(token: TokenItem) {
+    try {
+      await dispatch(recallVitalsToken(token.id)).unwrap();
+      showNotice(`Recalled token ${token.tokenNumber} on TV display.`);
+      dispatch(
+        addToast({
+          variant: "info",
+          message: `Recalled token ${token.tokenNumber}.`,
+        }),
+      );
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Recall failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not recall token.",
+        }),
+      );
+    }
+  }
+
+  async function handleHoldToken(token: TokenItem) {
+    try {
+      await dispatch(holdVitalsToken(token.id)).unwrap();
+      showNotice(`Token ${token.tokenNumber} placed on hold.`);
+      dispatch(
+        addToast({
+          variant: "info",
+          message: `Token ${token.tokenNumber} placed on hold.`,
+        }),
+      );
+      refreshVitalsData();
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Hold failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not place token on hold.",
+        }),
+      );
+    }
+  }
+
+  function handleOpenTransfer(token: TokenItem) {
+    setTransferDoctorId(token.doctorId ?? doctors[0]?.id ?? "");
+    setTransferToken(token);
+  }
+
+  async function handleConfirmTransfer(event: React.FormEvent) {
     event.preventDefault();
-    if (!transferToken || !transferDoctorId) return;
-    transferToDoctor(transferToken.id, transferDoctorId);
-    const doc = doctors.find((d) => d.id === transferDoctorId);
-    showNotice(
-      `Token ${transferToken.tokenNumber} transferred to ${doc?.name ?? "Doctor"}.`
-    );
-    setTransferToken(null);
+    if (!transferToken || !transferDoctorId.trim()) return;
+
+    try {
+      const updated = await dispatch(
+        transferVitalsToken({
+          id: transferToken.id,
+          doctorId: transferDoctorId.trim(),
+        }),
+      ).unwrap();
+      const doc = doctors.find((d) => d.id === transferDoctorId.trim());
+      showNotice(
+        `Token ${updated.tokenNumber} transferred to ${doc?.name ?? "Doctor"}.`,
+      );
+      dispatch(
+        addToast({
+          variant: "success",
+          title: "Transferred to Doctor",
+          message: `${updated.tokenNumber} forwarded to ${doc?.name ?? "Consultation"}.`,
+        }),
+      );
+      setTransferToken(null);
+      refreshVitalsData();
+    } catch (errorMessage) {
+      dispatch(
+        addToast({
+          variant: "error",
+          title: "Transfer failed",
+          message:
+            typeof errorMessage === "string"
+              ? errorMessage
+              : "Could not transfer token.",
+        }),
+      );
+    }
   }
 
   return (
@@ -61,6 +193,12 @@ export default function VitalsPage() {
       subtitle="Call, transfer, recall, or hold tokens, record vital signs, and forward patients to their doctor"
       roleLabel="Vitals Nurse"
     >
+      {error && (
+        <div className="mb-4 px-4 py-3 rounded-xl bg-[#FDF2F6] text-[#BE1F54] text-[13px] font-medium">
+          {error}
+        </div>
+      )}
+
       {notice && (
         <div className="mb-4 px-4 py-3 rounded-xl bg-[#F0FDFA] text-[#0F766E] text-[13px] font-medium">
           {notice}
@@ -74,13 +212,13 @@ export default function VitalsPage() {
             Waiting for Vitals
           </div>
           <div className="text-[32px] font-normal text-[#141418] tabular-nums mt-1">
-            {waitingTokens.length}
+            {waitingCount}
           </div>
         </div>
         <div className="bg-white rounded-2xl p-5">
           <div className="text-[12px] font-medium text-[#71717A]">In Progress</div>
           <div className="font-mono text-[32px] font-medium text-[#DB2C66] tabular-nums mt-1">
-            {activeToken ? activeToken.tokenNumber : "—"}
+            {inProgressNumber ?? "—"}
           </div>
         </div>
         <div className="bg-white rounded-2xl p-5">
@@ -108,20 +246,48 @@ export default function VitalsPage() {
           </div>
 
           {activeToken ? (
-            <div className="p-4 rounded-xl bg-[#F7F7F8] flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[12px] text-[#71717A]">Token Number</div>
-                <div className="font-mono text-[32px] font-semibold text-[#141418] tabular-nums leading-tight">
-                  {activeToken.tokenNumber}
+            <div className="flex flex-col gap-4">
+              <div className="p-4 rounded-xl bg-[#F7F7F8] flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[12px] text-[#71717A]">Token Number</div>
+                  <div className="font-mono text-[32px] font-semibold text-[#141418] tabular-nums leading-tight">
+                    {activeToken.tokenNumber}
+                  </div>
+                  <div className="text-[14px] font-medium text-[#141418] mt-1">
+                    {activeToken.patientName}
+                  </div>
+                  <div className="text-[12px] text-[#71717A] tabular-nums">
+                    Issued {formatIssuedTime(activeToken.issuedAt)} • {activeToken.assignedTo}
+                  </div>
                 </div>
-                <div className="text-[14px] font-medium text-[#141418] mt-1">
-                  {activeToken.patientName}
-                </div>
-                <div className="text-[12px] text-[#71717A] tabular-nums">
-                  Issued {activeToken.issuedAt} • {activeToken.assignedTo}
-                </div>
+                <StatusPill label="Triage" tone="warn" />
               </div>
-              <StatusPill label="Triage" tone="warn" />
+
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenTransfer(activeToken)}
+                  className="py-2.5 px-3 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press"
+                >
+                  Transfer
+                </button>
+                <button
+                  type="button"
+                  disabled={actionTokenId === activeToken.id}
+                  onClick={() => void handleRecallToken(activeToken)}
+                  className="py-2.5 px-3 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[13px] font-medium text-[#141418] tactile-press disabled:opacity-50"
+                >
+                  Recall
+                </button>
+                <button
+                  type="button"
+                  disabled={actionTokenId === activeToken.id}
+                  onClick={() => void handleHoldToken(activeToken)}
+                  className="py-2.5 px-3 rounded-lg bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[13px] font-medium text-[#B45309] tactile-press disabled:opacity-50"
+                >
+                  Hold
+                </button>
+              </div>
             </div>
           ) : (
             <div className="py-8 text-center">
@@ -130,8 +296,8 @@ export default function VitalsPage() {
               </p>
               <button
                 type="button"
-                disabled={waitingTokens.length === 0}
-                onClick={handleCallNext}
+                disabled={waitingTokens.length === 0 || Boolean(actionTokenId)}
+                onClick={() => void handleCallNext()}
                 className="px-5 py-2.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
               >
                 Call Next Token
@@ -153,8 +319,8 @@ export default function VitalsPage() {
             </div>
             <button
               type="button"
-              disabled={waitingTokens.length === 0}
-              onClick={handleCallNext}
+              disabled={waitingTokens.length === 0 || Boolean(actionTokenId)}
+              onClick={() => void handleCallNext()}
               className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
             >
               Call Next
@@ -173,7 +339,13 @@ export default function VitalsPage() {
                 </tr>
               </thead>
               <tbody>
-                {waitingTokens.length === 0 ? (
+                {loading && waitingTokens.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
+                      Loading vital signs queue...
+                    </td>
+                  </tr>
+                ) : waitingTokens.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
                       No patients waiting for Vital Signs.
@@ -210,7 +382,7 @@ export default function VitalsPage() {
                       </td>
                       <td className="py-3.5 pr-3 text-[13px] text-[#52525B] tabular-nums">
                         <div className="font-medium text-[#141418]">
-                          {token.issuedAt}
+                          {formatIssuedTime(token.issuedAt)}
                         </div>
                         <div className="text-[11px] text-[#71717A]">
                           {token.waitMinutes}m wait
@@ -223,48 +395,31 @@ export default function VitalsPage() {
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => {
-                              callToken(token.id);
-                              showNotice(
-                                `Calling token ${token.tokenNumber} to Vital Signs.`
-                              );
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-[12px] font-medium text-white tactile-press"
+                            disabled={actionTokenId === token.id}
+                            onClick={() => void handleCallToken(token)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-[12px] font-medium text-white tactile-press disabled:opacity-50"
                           >
                             Call
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              setTransferDoctorId(
-                                token.doctorId ?? doctors[0]?.id ?? ""
-                              );
-                              setTransferToken(token);
-                            }}
+                            onClick={() => handleOpenTransfer(token)}
                             className="px-2.5 py-1.5 rounded-lg bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[12px] font-medium text-[#0F766E] tactile-press"
                           >
                             Transfer
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              showNotice(
-                                `Recalled token ${token.tokenNumber} on TV display.`
-                              )
-                            }
-                            className="px-2.5 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#141418] tactile-press"
+                            disabled={actionTokenId === token.id}
+                            onClick={() => void handleRecallToken(token)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#141418] tactile-press disabled:opacity-50"
                           >
                             Recall
                           </button>
                           <button
                             type="button"
-                            disabled={token.status === "On Hold"}
-                            onClick={() => {
-                              holdToken(token.id);
-                              showNotice(
-                                `Token ${token.tokenNumber} placed on hold.`
-                              );
-                            }}
+                            disabled={token.status === "On Hold" || actionTokenId === token.id}
+                            onClick={() => void handleHoldToken(token)}
                             className="px-2.5 py-1.5 rounded-lg bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[12px] font-medium text-[#B45309] tactile-press disabled:opacity-50"
                           >
                             Hold
@@ -294,19 +449,30 @@ export default function VitalsPage() {
         <form onSubmit={handleConfirmTransfer} className="flex flex-col gap-4">
           <div>
             <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-              Select Doctor
+              {doctors.length > 0 ? "Select Doctor" : "Doctor ID"}
             </label>
-            <select
-              value={transferDoctorId}
-              onChange={(e) => setTransferDoctorId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-            >
-              {doctors.map((doc) => (
-                <option key={doc.id} value={doc.id}>
-                  {doc.name} — {doc.specialty} ({doc.room})
-                </option>
-              ))}
-            </select>
+            {doctors.length > 0 ? (
+              <select
+                value={transferDoctorId}
+                onChange={(e) => setTransferDoctorId(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+              >
+                <option value="">Select a doctor...</option>
+                {doctors.map((doc) => (
+                  <option key={doc.id} value={doc.id}>
+                    {doc.name} — {doc.specialty} ({doc.room})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={transferDoctorId}
+                onChange={(e) => setTransferDoctorId(e.target.value)}
+                placeholder="Enter Doctor ID"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
+              />
+            )}
           </div>
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button
@@ -318,9 +484,10 @@ export default function VitalsPage() {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press"
+              disabled={!transferDoctorId.trim() || transferring}
+              className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press disabled:opacity-50"
             >
-              Confirm Transfer
+              {transferring ? "Transferring..." : "Confirm Transfer"}
             </button>
           </div>
         </form>
