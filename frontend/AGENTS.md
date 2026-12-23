@@ -53,3 +53,39 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - Function names start with a verb (e.g., `getProducts`, `handleSubmit`).
 - One component per file.
 - No `any` type.
+
+## State Management & API Calls
+- Use Redux for state management and API calls.
+- Use Redux Thunk (e.g., `createAsyncThunk` or thunk actions) for all asynchronous API requests; do not call API endpoints directly inside components.
+- Manage request lifecycle states (`loading`, `error`, `data`) in Redux slices and dispatch thunks from components using typed `dispatch` and `selector` hooks.
+
+## Progress Tracking
+- After completing each slice, update `frontend/progress.md`: move the completed item from `## Next` to `## Done`, and record any architectural choices or issues under `## Decisions made` or `## Known problems`.
+
+## API feedback (Sonner toasts)
+
+Every API call must give the user clear feedback using `sonner`. Do not use `alert()` or other toast libraries.
+
+### Setup
+- Mount `<Toaster position="top-right" richColors closeButton />` once, in `app/layout.tsx`.
+- Call `toast` only from client code. Server Actions and route handlers return a result, and the client shows the toast.
+
+### When to show a toast
+- Create, update, delete, login, logout and other user actions: show both success and error.
+- Data loading (GET): show errors only, so page loads and refetches are not noisy.
+- Prefer `toast.promise` for user actions, so there is a loading state.
+- Show one toast per failure. Do not repeat it in both the API helper and the component.
+
+### Messages
+- Success messages name the action: "Token created", not "Success".
+- Error messages say what failed and what to do next: "Could not create token. Please try again."
+- Show the server's message only for 4xx errors, when it is written for users.
+- Never show stack traces, raw JSON, status codes or 5xx error details.
+- Network failure: "Cannot reach the server. Check your connection."
+- 401: "Your session has expired. Please log in again."
+- 403: "You do not have permission to do this."
+
+### Errors
+- `fetch` does not throw on 4xx or 5xx, so always check `res.ok`.
+- Never swallow an error in an empty `catch`.
+- Disable the submit button while the request is running.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ClinicProvider } from "@/components/ClinicProvider";
+import { StoreProvider } from "@/lib/store/StoreProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,7 +26,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F7F7F8] text-[#141418]" suppressHydrationWarning>
-        <ClinicProvider>{children}</ClinicProvider>
+        <StoreProvider>
+          <ClinicProvider>{children}</ClinicProvider>
+        </StoreProvider>
       </body>
     </html>
   );

@@ -3,7 +3,12 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { AuthGuard } from "./AuthGuard";
+import { isRouteAllowedForRole } from "@/lib/authRoutes";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import { logoutUser } from "@/lib/store/slices/authSlice";
+import { addToast } from "@/lib/store/slices/toastSlice";
 
 interface StaffShellProps {
   title: string;
@@ -26,9 +31,28 @@ export function StaffShell({
   children,
 }: StaffShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector((state) => state.auth.user);
+
+  async function handleSignOut() {
+    await dispatch(logoutUser());
+    dispatch(
+      addToast({
+        variant: "info",
+        message: "You have been signed out.",
+      }),
+    );
+    router.replace("/login");
+  }
+
+  const visibleLinks = user
+    ? STATION_LINKS.filter((item) => isRouteAllowedForRole(item.href, user.role))
+    : [];
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] flex flex-col">
+    <AuthGuard>
+      <div className="min-h-screen bg-[#F7F7F8] flex flex-col">
       <header className="bg-white border-b border-[#E4E4E7]/70 print:hidden">
         <div className="max-w-[1440px] mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -48,7 +72,7 @@ export function StaffShell({
           </div>
 
           <nav className="flex items-center gap-1.5 overflow-x-auto" aria-label="Station Navigation">
-            {STATION_LINKS.map((item) => {
+            {visibleLinks.map((item) => {
               const active = pathname === item.href;
               return (
                 <Link
@@ -64,12 +88,13 @@ export function StaffShell({
                 </Link>
               );
             })}
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={handleSignOut}
               className="ml-2 px-3 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#141418] whitespace-nowrap tactile-press"
             >
               Sign out
-            </Link>
+            </button>
           </nav>
         </div>
       </header>
@@ -83,6 +108,7 @@ export function StaffShell({
         </div>
         {children}
       </main>
-    </div>
+      </div>
+    </AuthGuard>
   );
 }

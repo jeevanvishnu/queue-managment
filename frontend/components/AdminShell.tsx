@@ -3,8 +3,12 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { AuthGuard } from "./AuthGuard";
 import { AvatarBadge } from "./ui/AvatarBadge";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import { logoutUser } from "@/lib/store/slices/authSlice";
+import { addToast } from "@/lib/store/slices/toastSlice";
 
 interface NavItem {
   label: string;
@@ -80,10 +84,28 @@ interface AdminShellProps {
 
 export function AdminShell({ title, subtitle, actions, children }: AdminShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const user = useAppSelector((state) => state.auth.user);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
+  async function handleSignOut() {
+    await dispatch(logoutUser());
+    dispatch(
+      addToast({
+        variant: "info",
+        message: "You have been signed out.",
+      }),
+    );
+    router.replace("/login");
+  }
+
+  const displayName = user?.name ?? "Clinic Admin";
+  const displayRole = user?.role ?? "Admin";
+
   return (
-    <div className="min-h-screen flex bg-[#F7F7F8]">
+    <AuthGuard>
+      <div className="min-h-screen flex bg-[#F7F7F8]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-[240px] lg:flex-col lg:fixed lg:inset-y-0 bg-white px-4 py-6">
         <div className="flex flex-col gap-1 px-2 mb-8">
@@ -126,21 +148,22 @@ export function AdminShell({ title, subtitle, actions, children }: AdminShellPro
 
         <div className="pt-4 border-t border-[#E4E4E7] flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-3 min-w-0">
-            <AvatarBadge name="Elena Rostova" tone="primary" />
+            <AvatarBadge name={displayName} tone="primary" />
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-[#141418] truncate">
-                Elena Rostova
+                {displayName}
               </div>
-              <div className="text-[12px] text-[#71717A] truncate">Clinic Admin</div>
+              <div className="text-[12px] text-[#71717A] truncate">{displayRole}</div>
             </div>
           </div>
-          <Link
-            href="/login"
+          <button
+            type="button"
+            onClick={handleSignOut}
             title="Sign out"
             className="px-2.5 py-1.5 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[11px] font-medium text-[#52525B] tactile-press shrink-0"
           >
             Sign out
-          </Link>
+          </button>
         </div>
       </aside>
 
@@ -227,6 +250,7 @@ export function AdminShell({ title, subtitle, actions, children }: AdminShellPro
           {children}
         </main>
       </div>
-    </div>
+      </div>
+    </AuthGuard>
   );
 }

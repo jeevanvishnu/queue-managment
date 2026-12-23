@@ -108,6 +108,13 @@ export function initWebSocketServer(
 
     conn.on("error", (error: Error) => {
       clients.delete(conn);
+      const errCode = (error as NodeJS.ErrnoException).code;
+      if (errCode === "ECONNRESET") {
+        logger.info(
+          `WebSocket client connection reset (active: ${clients.size})`,
+        );
+        return;
+      }
       logger.error(`WebSocket connection error: ${error.message}`);
     });
   });
