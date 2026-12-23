@@ -67,7 +67,7 @@ Per `backend/AGENTS.md`:
 | `id` | `uuid` (PK) | Default `gen_random_uuid()` |
 | `tokenNumber` | `varchar` | e.g., `'W-101'`, `'A-024'` |
 | `patientName` | `varchar` | Required |
-| `patientMeta` | `varchar` | Age, phone, or MRN |
+| `patientMeta` | `varchar` (nullable) | Age, phone, MRN, or comments (default `null`) |
 | `visitType` | `enum` | `'Walk-in' | 'Appointment'` |
 | `stage` | `enum` | `'Reception' | 'Vital Signs' | 'Consultation' | 'Completed'` |
 | `status` | `enum` | `'Waiting' | 'In Progress' | 'On Hold' | 'Delayed' | 'Completed'` |
@@ -163,8 +163,10 @@ Per `backend/AGENTS.md`:
   - Returns `waitingAtReception`, `nowCalling` (active `In Progress` token number or `null`), and `sentToVitalSigns` (count of tokens in `Vital Signs`, `Consultation`, or `Completed`).
 - `GET /api/reception/queue`
   - Returns tokens in `stage = 'Reception'` ordered **FIFO** (`stageUpdatedAt ASC, issuedAt ASC`), with optional `visitType` filter (`All` | `Walk-in` | `Appointment`) and `appointmentWaitingCount`.
+- `POST /api/tokens/reception`
+  - Creates a new reception token in `stage = 'Reception'` (`status = 'Waiting'`) accepting `patientName` (required) and optional `comments` (defaults to `null`, stored in `patientMeta`), `visitType` (default `'Walk-in'`), auto-generates `tokenNumber`, and broadcasts via WebSocket. The token is **only handled by Reception** (**Call**, **Recall**, **Hold**, **Remove**) and does not move to `Vital Signs`.
 - `POST /api/tokens/vital`
-  - Creates a new token directly in `stage = 'Vital Signs'` (`status = 'Waiting'`), accepting `patientName`, optional `comments` (stored in `patientMeta`), `visitType` (default `'Walk-in'`), and `doctorId`, and broadcasts via WebSocket.
+  - Creates a new token directly in `stage = 'Vital Signs'` (`status = 'Waiting'`), accepting `patientName`, optional `comments` (defaults to `null`, stored in `patientMeta`), `visitType` (default `'Walk-in'`), and `doctorId`, and broadcasts via WebSocket.
 - `PATCH /api/tokens/:id/call`
   - Marks a token as `'In Progress'` at its current stage (and if another token is currently `'In Progress'` at that stage/station, handles single-active-call state). Broadcasts via WebSocket.
 - `POST /api/tokens/:id/recall`

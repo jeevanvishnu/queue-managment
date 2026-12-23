@@ -34,6 +34,12 @@ export interface CreateReceptionTokenPayload {
   slotTime?: string;
 }
 
+export interface CreateReceptionOnlyTokenPayload {
+  patientName: string;
+  comments?: string;
+  visitType?: VisitType;
+}
+
 export interface CreateVitalTokenPayload {
   patientName: string;
   comments?: string;
@@ -137,6 +143,26 @@ export const createToken = createAsyncThunk<
     );
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, "Failed to create token."));
+  }
+});
+
+/**
+ * Creates a Reception-only token via POST /api/tokens/reception.
+ */
+export const createReceptionToken = createAsyncThunk<
+  TokenItem,
+  CreateReceptionOnlyTokenPayload,
+  { rejectValue: string }
+>("reception/createReceptionToken", async (payload, { rejectWithValue }) => {
+  try {
+    return await apiPost<TokenItem, CreateReceptionOnlyTokenPayload>(
+      "/api/tokens/reception",
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      getApiErrorMessage(error, "Failed to create reception token."),
+    );
   }
 });
 
@@ -259,6 +285,17 @@ const receptionSlice = createSlice({
       })
       .addCase(fetchReceptionDoctors.fulfilled, (state, action) => {
         state.doctors = action.payload;
+      })
+      .addCase(createReceptionToken.pending, (state) => {
+        state.submitting = true;
+        state.error = null;
+      })
+      .addCase(createReceptionToken.fulfilled, (state) => {
+        state.submitting = false;
+      })
+      .addCase(createReceptionToken.rejected, (state, action) => {
+        state.submitting = false;
+        state.error = action.payload ?? "Failed to create reception token.";
       })
       .addCase(createVitalToken.pending, (state) => {
         state.submitting = true;

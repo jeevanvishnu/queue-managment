@@ -30,6 +30,7 @@ All `/api/*` JSON responses wrap data as `{ success: true, data }` (except `POST
 | `GET` | `/api/vitals/summary` | — | `{ waitingForVitals, inProgress, forwardedToDoctors }` | `/vitals` |
 | `GET` | `/api/vitals/queue` | — | FIFO queue w/ `waitMinutes` | `/vitals` |
 | `POST` | `/api/tokens` | `{ patientName, patientMeta?, visitType, assignedTo?, doctorId?, slotDate?, slotTime? }` | Created token | `/admin`, `/reception` |
+| `POST` | `/api/tokens/reception` | `{ patientName, comments?, visitType? }` | Created token in `Reception` (Reception-only) | `/reception` |
 | `POST` | `/api/tokens/vital` | `{ patientName, comments?, visitType?, doctorId? }` | Created token in `Vital Signs` | `/reception` |
 | `PATCH` | `/api/tokens/:id/stage` | `{ stage, status?, assignedTo?, doctorId?, vitals?, consultationNotes? }` | Updated token | `/admin` |
 | `PATCH` | `/api/tokens/:id/call` | `{ assignedTo? }` | Called (`In Progress`) token | `/reception`, `/vitals`, `/doctor` |
@@ -50,7 +51,7 @@ Per `frontend/AGENTS.md`, all async API calls must go through Redux + Redux Thun
 5. **Roles & Permissions (`/admin/roles`)**: Implement `rolesSlice` (`fetchRoleSummary`, `fetchPermissions`, `togglePermission`) with locked `Admin` row.
 6. **Staff & Users (`/admin/users`)**: Implement `usersSlice` (`fetchUsers`, `createUser`, `updateUser`, `toggleUserStatus`) for filters, `StaffModal`, and status toggles.
 7. **Doctors Management (`/admin/doctors`)**: Implement `doctorsSlice` (`fetchDoctors`, `createDoctor`, `updateDoctor`, `deleteDoctor`) for summary KPIs, `DoctorModal`, and `409` delete guard.
-8. **Receptionist Console (`/reception`)**: Implement `receptionSlice` (`fetchReceptionSummary`, `fetchReceptionQueue`, `createToken`, `createVitalToken`, `callToken`, `recallToken`, `holdToken`, `deleteToken`).
+8. **Receptionist Console (`/reception`)**: Implement `receptionSlice` (`fetchReceptionSummary`, `fetchReceptionQueue`, `createToken`, `createReceptionToken`, `createVitalToken`, `callToken`, `recallToken`, `holdToken`, `deleteToken`).
 9. **Vital Signs Station (`/vitals`)**: Implement `vitalsSlice` (`fetchVitalsSummary`, `fetchVitalsQueue`, `callToken`, `recallToken`, `holdToken`, `transferToken`).
 10. **Doctor Consultation Console (`/doctor`)**: Implement `doctorConsoleSlice` (`fetchDoctorConsole`, `callToken`, `recallToken`, `completeToken`).
 

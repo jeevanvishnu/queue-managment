@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
   callToken,
+  createReceptionToken,
   createVitalToken,
   deleteToken,
   fetchReceptionDoctors,
@@ -223,14 +224,41 @@ export default function ReceptionPage() {
     }
 
     if (tokenModalMode === "reception") {
-      setFormError(null);
-      dispatch(
-        addToast({
-          variant: "info",
-          title: "Reception Token",
-          message: "Reception token creation API is not connected yet.",
-        }),
-      );
+      try {
+        const created = await dispatch(
+          createReceptionToken({
+            patientName: newPatientName.trim(),
+            comments: newComments.trim() || undefined,
+            visitType: "Walk-in",
+          }),
+        ).unwrap();
+        setCreatedVitalToken(created);
+        setNewPatientName("");
+        setNewComments("");
+        setFormError(null);
+        showNotice(`Created reception token ${created.tokenNumber}.`);
+        dispatch(
+          addToast({
+            variant: "success",
+            title: "Reception Token created",
+            message: `Token ${created.tokenNumber} added to Reception queue.`,
+          }),
+        );
+        refreshReceptionData();
+      } catch (errorMessage) {
+        const message =
+          typeof errorMessage === "string"
+            ? errorMessage
+            : "Could not create reception token.";
+        setFormError(message);
+        dispatch(
+          addToast({
+            variant: "error",
+            title: "Create failed",
+            message,
+          }),
+        );
+      }
       return;
     }
 
@@ -655,7 +683,7 @@ export default function ReceptionPage() {
             ? undefined
             : tokenModalMode === "doctor"
               ? "Issue a new doctor token and send the patient directly to the Vital Signs queue"
-              : "Issue a new reception token and send the patient directly to the Vital Signs queue"
+              : "Issue a new reception token and add the patient to the Reception queue"
         }
       >
         {createdVitalToken ? (
@@ -697,7 +725,9 @@ export default function ReceptionPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#71717A]">NEXT STAGE</span>
-                <span className="font-medium">Vital Signs</span>
+                <span className="font-medium">
+                  {tokenModalMode === "doctor" ? "Vital Signs" : "Reception"}
+                </span>
               </div>
             </div>
 

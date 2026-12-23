@@ -24,7 +24,7 @@ export interface TokenItem {
   id: string;
   tokenNumber: string;
   patientName: string;
-  patientMeta: string;
+  patientMeta: string | null;
   visitType: VisitType;
   stage: TokenStage;
   assignedTo: string;

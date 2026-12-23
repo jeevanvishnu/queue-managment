@@ -4,6 +4,7 @@ import { AppError } from "../middlewares/errorMiddleware.js";
 import {
   callToken,
   completeToken,
+  createNewReceptionToken,
   createNewToken,
   createNewVitalToken,
   holdToken,
@@ -36,7 +37,7 @@ const tokenIdParamSchema = z.object({
 
 const createTokenBodySchema = z.object({
   patientName: z.string().trim().min(1, "Patient name is required"),
-  patientMeta: z.string().trim().optional(),
+  patientMeta: z.string().trim().nullable().optional(),
   visitType: visitTypeSchema,
   assignedTo: z.string().trim().optional(),
   doctorId: z
@@ -44,6 +45,14 @@ const createTokenBodySchema = z.object({
     .uuid("Valid doctor UUID is required")
     .nullable()
     .optional(),
+  slotDate: z.string().trim().nullable().optional(),
+  slotTime: z.string().trim().nullable().optional(),
+});
+
+const createReceptionTokenBodySchema = z.object({
+  patientName: z.string().trim().min(1, "Patient name is required"),
+  comments: z.string().trim().nullable().optional(),
+  visitType: visitTypeSchema.optional(),
   slotDate: z.string().trim().nullable().optional(),
   slotTime: z.string().trim().nullable().optional(),
 });
@@ -95,6 +104,30 @@ export async function createToken(
     }
 
     const created = await createNewToken(parsedBody.data);
+    res.status(201).json({
+      success: true,
+      data: created,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Issues a new token directly in the Reception stage.
+ */
+export async function createReceptionToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedBody = createReceptionTokenBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const created = await createNewReceptionToken(parsedBody.data);
     res.status(201).json({
       success: true,
       data: created,

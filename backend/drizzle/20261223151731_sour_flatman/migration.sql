@@ -1,0 +1,1 @@
+ALTER TABLE "tokens" ALTER COLUMN "patient_meta" DROP NOT NULL;

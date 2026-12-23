@@ -22,7 +22,7 @@ import {
 
 export interface CreateTokenInput {
   patientName: string;
-  patientMeta?: string;
+  patientMeta?: string | null;
   visitType: VisitType;
   assignedTo?: string;
   doctorId?: string | null;
@@ -32,9 +32,17 @@ export interface CreateTokenInput {
 
 export interface CreateVitalTokenInput {
   patientName: string;
-  comments?: string;
+  comments?: string | null;
   visitType?: VisitType;
   doctorId?: string | null;
+}
+
+export interface CreateReceptionTokenInput {
+  patientName: string;
+  comments?: string | null;
+  visitType?: VisitType;
+  slotDate?: string | null;
+  slotTime?: string | null;
 }
 
 export interface UpdateTokenStageInput {
@@ -94,12 +102,40 @@ export async function createNewToken(input: CreateTokenInput): Promise<Token> {
   const created = await createToken({
     tokenNumber,
     patientName: input.patientName.trim(),
-    patientMeta: input.patientMeta?.trim() || "—",
+    patientMeta: input.patientMeta?.trim() || null,
     visitType: input.visitType,
     stage: "Reception",
     status: "Waiting",
     assignedTo: input.assignedTo?.trim() || "Reception Desk 1",
     doctorId: input.doctorId ?? null,
+    slotDate: input.slotDate ?? null,
+    slotTime: input.slotTime ?? null,
+  });
+
+  broadcastEvent("token:created", toTokenEventPayload(created));
+
+  return created;
+}
+
+/**
+ * Creates a new token directly in the Reception stage and broadcasts token:created.
+ */
+export async function createNewReceptionToken(
+  input: CreateReceptionTokenInput,
+): Promise<Token> {
+  const visitType: VisitType = input.visitType ?? "Walk-in";
+  const todayCount = await countTodayTokensByVisitType(visitType);
+  const tokenNumber = formatTokenNumber(visitType, todayCount);
+
+  const created = await createToken({
+    tokenNumber,
+    patientName: input.patientName.trim(),
+    patientMeta: input.comments?.trim() || null,
+    visitType,
+    stage: "Reception",
+    status: "Waiting",
+    assignedTo: "Reception Desk 1",
+    doctorId: null,
     slotDate: input.slotDate ?? null,
     slotTime: input.slotTime ?? null,
   });
@@ -129,7 +165,7 @@ export async function createNewVitalToken(
   const created = await createToken({
     tokenNumber,
     patientName: input.patientName.trim(),
-    patientMeta: input.comments?.trim() || "—",
+    patientMeta: input.comments?.trim() || null,
     visitType,
     stage: "Vital Signs",
     status: "Waiting",

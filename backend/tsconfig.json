@@ -16,7 +16,7 @@
     "esm": true,
     "experimentalSpecifierResolution": "node"
   },
-  "files": ["src/app.ts", "src/server.ts"],
+  "files": ["src/app.ts", "src/server.ts", "src/types/express.d.ts"],
   "include": ["src/*.ts", "src/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -11,8 +11,10 @@
 8. Receptionist Console (`lib/store/slices/receptionSlice.ts`, `app/reception/page.tsx`)
 9. Vital Signs Station (`lib/store/slices/vitalsSlice.ts`, `app/vitals/page.tsx`)
 10. Doctor Consultation Console (`lib/store/slices/doctorConsoleSlice.ts`, `app/doctor/page.tsx`)
+11. Reception Token Creation & Nullable `patientMeta` (`createReceptionToken` via `POST /api/tokens/reception` in `lib/store/slices/receptionSlice.ts` and `app/reception/page.tsx`, `TokenItem.patientMeta: string | null` in `lib/types.ts`)
 
 ## Next
+1. Public Patient Portal (`app/page.tsx`) and Kiosk & TV Management (`app/admin/kiosk/page.tsx`) remain on mock state (no public/OTP endpoints in backend; Kiosk & TV deferred in `backend/spec.md` §6).
 
 ## Decisions made
 - Added `params` query builder, `setUnauthorizedHandler` (401 hook), and `getApiErrorMessage` to `lib/apiClient.ts`.
@@ -26,6 +28,7 @@
 - Wired `/reception` to `receptionSlice` (`fetchReceptionSummary`, `fetchReceptionQueue`, `fetchReceptionDoctors`, `createToken`, `createVitalToken`, `callToken`, `recallToken`, `holdToken`, `deleteToken`) with WebSocket auto-refresh on `tokenVersion`.
 - Wired `/vitals` to `vitalsSlice` (`fetchVitalsSummary`, `fetchVitalsQueue`, `fetchVitalsDoctors`, `callVitalsToken`, `recallVitalsToken`, `holdVitalsToken`, `transferVitalsToken`) with WebSocket auto-refresh on `tokenVersion`.
 - Wired `/doctor` to `doctorConsoleSlice` (`fetchConsoleDoctors`, `fetchDoctorConsole`, `callDoctorToken`, `recallDoctorToken`, `completeDoctorToken`) with WebSocket auto-refresh on `tokenVersion` and `doctorVersion`.
+- Wired `createReceptionToken` (`POST /api/tokens/reception`) in `receptionSlice` and `/reception`, updated the reception modal/thermal slip stage copy to `Reception`, and aligned `TokenItem.patientMeta` as `string | null` in `lib/types.ts`.
 
 ## Known problems
 - `GET /api/doctors` is `Admin`-only in the backend and returns `403` for `Receptionist` and `Vitals Nurse`; `/reception` and `/vitals` gracefully fall back when `403` is returned until a staff-accessible doctor list endpoint is exposed.

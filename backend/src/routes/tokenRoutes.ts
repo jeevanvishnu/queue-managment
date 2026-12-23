@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   callTokenHandler,
   completeTokenHandler,
+  createReceptionToken,
   createToken,
   createVitalToken,
   deleteTokenHandler,
@@ -10,7 +11,7 @@ import {
   transferTokenHandler,
   updateStage,
 } from "../controllers/tokenController.js";
-import { authenticate } from "../middlewares/authMiddleware.js";
+import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
@@ -34,6 +35,7 @@ router.use(authenticate);
  *                 type: string
  *               patientMeta:
  *                 type: string
+ *                 nullable: true
  *               visitType:
  *                 type: string
  *                 enum: [Walk-in, Appointment]
@@ -60,6 +62,50 @@ router.use(authenticate);
  *         description: Assigned doctor not found
  */
 router.post("/", createToken);
+
+/**
+ * @openapi
+ * /api/tokens/reception:
+ *   post:
+ *     summary: Create a new token directly in Reception stage and broadcast via WebSocket
+ *     tags: [Tokens]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [patientName]
+ *             properties:
+ *               patientName:
+ *                 type: string
+ *               comments:
+ *                 type: string
+ *                 nullable: true
+ *               visitType:
+ *                 type: string
+ *                 enum: [Walk-in, Appointment]
+ *               slotDate:
+ *                 type: string
+ *                 nullable: true
+ *               slotTime:
+ *                 type: string
+ *                 nullable: true
+ *     responses:
+ *       201:
+ *         description: Created Reception token
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Insufficient role permissions
+ */
+router.post(
+  "/reception",
+  requireRole("Admin", "Receptionist"),
+  createReceptionToken,
+);
 
 /**
  * @openapi

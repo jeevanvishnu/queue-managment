@@ -1,0 +1,38 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "50e062da-846d-4e68-b554-09283933b88a",
+  "prevIds": [
+    "439a3778-fa46-4c59-9fb4-65f4488f7716"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "patient_meta"
+      ],
+      "writes": [
+        "s|colprop|public.tokens.patient_meta.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public",
+        "n|col|public.tokens.patient_meta"
+      ],
+      "sqlHash": "4803e29a0cd9cb16"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"tokens\",\"patient_meta\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}
