@@ -1,9 +1,10 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, count, eq, gte, type SQL } from "drizzle-orm";
 import { getDatabase } from "../config/db.js";
 import {
   tokens,
   type NewToken,
   type Token,
+  type TokenStage,
   type VisitType,
 } from "../models/tokenModel.js";
 
@@ -58,5 +59,37 @@ export async function updateTokenStageById(
     .set(updates)
     .where(eq(tokens.id, id))
     .returning();
+  return rows[0] ?? null;
+}
+
+/**
+ * Finds tokens currently In Progress for a given stage (and doctor when in Consultation).
+ */
+export async function findInProgressTokensByScope(
+  stage: TokenStage,
+  doctorId?: string | null,
+): Promise<Token[]> {
+  const db = getDatabase();
+  const conditions: SQL[] = [
+    eq(tokens.stage, stage),
+    eq(tokens.status, "In Progress"),
+  ];
+
+  if (stage === "Consultation" && doctorId) {
+    conditions.push(eq(tokens.doctorId, doctorId));
+  }
+
+  return db
+    .select()
+    .from(tokens)
+    .where(and(...conditions));
+}
+
+/**
+ * Deletes a token by UUID and returns the removed record.
+ */
+export async function deleteTokenById(id: string): Promise<Token | null> {
+  const db = getDatabase();
+  const rows = await db.delete(tokens).where(eq(tokens.id, id)).returning();
   return rows[0] ?? null;
 }

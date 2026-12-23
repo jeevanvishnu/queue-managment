@@ -11,6 +11,12 @@
 8. Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage` + WebSocket broadcasts)
 9. Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`)
 10. Admin Dashboard Bottlenecks (`GET /api/dashboard/bottlenecks`) & Swagger/validation verification
+11. Shared Operational Token Actions (`PATCH /api/tokens/:id/call`, `POST /api/tokens/:id/recall`, `PATCH /api/tokens/:id/hold`, `DELETE /api/tokens/:id` + WebSocket events)
+12. Receptionist Console (`GET /api/reception/summary`, `GET /api/reception/queue` FIFO, `POST /api/tokens/vital` + WebSocket broadcast)
+13. Vital Signs Station Queue & Summary (`GET /api/vitals/summary`, `GET /api/vitals/queue` FIFO)
+14. Vital Signs Transfer to Doctor (`PATCH /api/tokens/:id/transfer` with optional `vitals` & WebSocket broadcast)
+15. Doctor Consultation Console (`GET /api/doctors/:id/console` FIFO queue & active patient, `call` -> `In Consultation` doctor status sync)
+16. Doctor Consultation Completion (`PATCH /api/tokens/:id/complete` with `consultationNotes`, doctor status `Available`, WebSocket broadcast & Swagger verification)
 
 ## In progress
 
@@ -29,5 +35,11 @@
 - Implemented Token Operations (`POST /api/tokens`, `PATCH /api/tokens/:id/stage`) with sequential `W-XXX`/`A-XXX` token numbering and WebSocket broadcasts (`token:created`, `token:stage_changed`, `token:status_changed`).
 - Implemented Admin Dashboard Summary & Live Tokens (`GET /api/dashboard/summary`, `GET /api/dashboard/tokens`, `Admin`-only) with today vs. yesterday delta, visit-type shares, pending SLA status, stage counts, and computed `waitMinutes`.
 - Implemented Admin Dashboard Bottlenecks (`GET /api/dashboard/bottlenecks`, `Admin`-only) computing `waitingCount`, `avgWaitMinutes`, `oldestPendingToken`, and `loadPct` (station capacity 10, doctor capacity 6) sorted by `waitingCount` descending.
+- Implemented Shared Operational Token Actions (`PATCH /api/tokens/:id/call`, `POST /api/tokens/:id/recall`, `PATCH /api/tokens/:id/hold`, `DELETE /api/tokens/:id`) with single-active-call state reset, `Consultation` doctor status sync (`In Consultation` + `doctor:status_changed`), and WebSocket broadcasts (`token:called`, `token:recalled`, `token:held`, `token:deleted`, `token:status_changed`).
+- Implemented Receptionist Console (`GET /api/reception/summary`, `GET /api/reception/queue` ordered FIFO `stageUpdatedAt ASC, issuedAt ASC`, protected for `Admin` and `Receptionist`) and `POST /api/tokens/vital` (creates token directly in `Vital Signs` stage and broadcasts `token:created`).
+- Implemented Vital Signs Station Queue & Summary (`GET /api/vitals/summary`, `GET /api/vitals/queue` ordered FIFO `stageUpdatedAt ASC, issuedAt ASC` with `waitMinutes`, protected for `Admin` and `Vitals Nurse`).
+- Implemented Vital Signs Transfer to Doctor (`PATCH /api/tokens/:id/transfer`) validating `doctorId` (`404` if missing), saving optional `vitals`, setting `stage = 'Consultation'`, `status = 'Waiting'`, `assignedTo = doctor.name`, updating `stageUpdatedAt`, and broadcasting `token:stage_changed` (and `token:status_changed` when changed).
+- Implemented Doctor Consultation Console (`GET /api/doctors/:id/console`, accessible to `Admin` and `Doctor`) returning KPIs (`myWaitingQueue`, `currentPatientToken`, `completedToday`), active `In Progress` patient token with `vitals`, and FIFO waiting queue (`stageUpdatedAt ASC, issuedAt ASC`) with `waitMinutes`, paired with `call` -> `In Consultation` doctor status sync.
+- Implemented Doctor Consultation Completion (`PATCH /api/tokens/:id/complete`) saving optional `consultationNotes`, setting `stage = 'Completed'`, `status = 'Completed'`, and `completedAt`, resetting the assigned doctor's status to `Available` (`doctor:status_changed`), and broadcasting `token:completed`, `token:stage_changed`, and `token:status_changed` over WebSocket.
 
 ## Known problems

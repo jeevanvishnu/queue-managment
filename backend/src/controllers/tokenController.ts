@@ -1,7 +1,17 @@
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { AppError } from "../middlewares/errorMiddleware.js";
-import { createNewToken, updateTokenStage } from "../service/tokenService.js";
+import {
+  callToken,
+  completeToken,
+  createNewToken,
+  createNewVitalToken,
+  holdToken,
+  recallToken,
+  removeToken,
+  transferTokenToDoctor,
+  updateTokenStage,
+} from "../service/tokenService.js";
 
 const visitTypeSchema = z.enum(["Walk-in", "Appointment"]);
 
@@ -36,6 +46,17 @@ const createTokenBodySchema = z.object({
     .optional(),
   slotDate: z.string().trim().nullable().optional(),
   slotTime: z.string().trim().nullable().optional(),
+});
+
+const createVitalTokenBodySchema = z.object({
+  patientName: z.string().trim().min(1, "Patient name is required"),
+  comments: z.string().trim().optional(),
+  visitType: visitTypeSchema.optional(),
+  doctorId: z
+    .string()
+    .uuid("Valid doctor UUID is required")
+    .nullable()
+    .optional(),
 });
 
 const vitalsSchema = z.object({
@@ -84,6 +105,30 @@ export async function createToken(
 }
 
 /**
+ * Issues a new token directly in the Vital Signs stage.
+ */
+export async function createVitalToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedBody = createVitalTokenBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const created = await createNewVitalToken(parsedBody.data);
+    res.status(201).json({
+      success: true,
+      data: created,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
  * Advances or updates a token's stage, status, and optional clinical fields.
  */
 export async function updateStage(
@@ -109,6 +154,191 @@ export async function updateStage(
     res.status(200).json({
       success: true,
       data: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+const callTokenBodySchema = z
+  .object({
+    assignedTo: z.string().trim().min(1).optional(),
+  })
+  .optional();
+
+/**
+ * Marks a token as In Progress at its current stage.
+ */
+export async function callTokenHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = tokenIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const parsedBody = callTokenBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const updated = await callToken(
+      parsedParams.data.id,
+      parsedBody.data?.assignedTo,
+    );
+    res.status(200).json({
+      success: true,
+      data: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Broadcasts a WebSocket recall event for a token without changing stage or status.
+ */
+export async function recallTokenHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = tokenIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const recalled = await recallToken(parsedParams.data.id);
+    res.status(200).json({
+      success: true,
+      data: recalled,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Sets a token's status to On Hold.
+ */
+export async function holdTokenHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = tokenIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const updated = await holdToken(parsedParams.data.id);
+    res.status(200).json({
+      success: true,
+      data: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+const transferTokenBodySchema = z.object({
+  doctorId: z.string().uuid("Valid doctor UUID is required"),
+  vitals: vitalsSchema.nullable().optional(),
+});
+
+/**
+ * Transfers a token from Vital Signs to Consultation for a selected doctor.
+ */
+export async function transferTokenHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = tokenIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const parsedBody = transferTokenBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const updated = await transferTokenToDoctor(
+      parsedParams.data.id,
+      parsedBody.data,
+    );
+    res.status(200).json({
+      success: true,
+      data: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+const completeTokenBodySchema = z
+  .object({
+    consultationNotes: z.string().trim().nullable().optional(),
+  })
+  .optional();
+
+/**
+ * Completes a consultation token, saves optional consultation notes, and resets doctor status.
+ */
+export async function completeTokenHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = tokenIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const parsedBody = completeTokenBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const updated = await completeToken(
+      parsedParams.data.id,
+      parsedBody.data ?? {},
+    );
+    res.status(200).json({
+      success: true,
+      data: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Removes/cancels a token from the queue.
+ */
+export async function deleteTokenHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = tokenIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const deleted = await removeToken(parsedParams.data.id);
+    res.status(200).json({
+      success: true,
+      data: deleted,
     });
   } catch (error) {
     next(error);

@@ -1,14 +1,17 @@
 import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Doctor, DoctorStatus } from "../models/doctorModel.js";
+import type { Token } from "../models/tokenModel.js";
 import {
   countActiveConsultationTokensByDoctor,
   countActiveTokensForDoctor,
+  countDoctorCompletedToday,
   countDoctorsByStatus,
   createDoctor,
   deleteDoctorById,
   findDoctorById,
   findDoctorByLinkedUserId,
+  findDoctorConsultationTokensFifo,
   findDoctors,
   updateDoctorById,
   type DoctorListFilters,
@@ -29,6 +32,21 @@ export interface DoctorWithQueueLoad extends Doctor {
 export interface ListDoctorsResult {
   summary: DoctorSummary;
   doctors: DoctorWithQueueLoad[];
+}
+
+export interface DoctorConsoleTokenItem extends Token {
+  waitMinutes: number;
+}
+
+export interface DoctorConsoleResult {
+  doctor: Doctor;
+  kpis: {
+    myWaitingQueue: number;
+    currentPatientToken: string | null;
+    completedToday: number;
+  };
+  currentPatient: DoctorConsoleTokenItem | null;
+  waitingQueue: DoctorConsoleTokenItem[];
 }
 
 export interface CreateDoctorInput {
@@ -216,4 +234,56 @@ export async function deleteDoctorProfile(id: string): Promise<Doctor> {
   }
 
   return deleted;
+}
+
+function computeElapsedMinutes(from: Date, now: Date): number {
+  return Math.max(0, Math.round((now.getTime() - from.getTime()) / 60000));
+}
+
+/**
+ * Returns Doctor Consultation Console KPIs, active patient token, and FIFO waiting queue.
+ */
+export async function getDoctorConsole(
+  doctorId: string,
+): Promise<DoctorConsoleResult> {
+  const doctor = await findDoctorById(doctorId);
+  if (!doctor) {
+    throw new AppError(404, `Doctor not found: ${doctorId}`);
+  }
+
+  const now = new Date();
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+
+  const [consultationTokens, completedToday] = await Promise.all([
+    findDoctorConsultationTokensFifo(doctorId),
+    countDoctorCompletedToday(doctorId, startOfToday, startOfTomorrow),
+  ]);
+
+  const withWaitMinutes: DoctorConsoleTokenItem[] = consultationTokens.map(
+    (token) => ({
+      ...token,
+      waitMinutes: computeElapsedMinutes(token.stageUpdatedAt, now),
+    }),
+  );
+
+  const currentPatient =
+    withWaitMinutes.find((token) => token.status === "In Progress") ?? null;
+  const waitingQueue = withWaitMinutes.filter(
+    (token) => token.status !== "In Progress",
+  );
+
+  return {
+    doctor,
+    kpis: {
+      myWaitingQueue: waitingQueue.length,
+      currentPatientToken: currentPatient?.tokenNumber ?? null,
+      completedToday,
+    },
+    currentPatient,
+    waitingQueue,
+  };
 }

@@ -156,23 +156,59 @@ Per `backend/AGENTS.md`:
 
 ---
 
-## 4. Real-Time Updates (WebSocket)
+## 4. Staff Operational Portals (User Side)
+
+### 4.1 Receptionist Console (`/reception`)
+- `GET /api/reception/summary`
+  - Returns `waitingAtReception`, `nowCalling` (active `In Progress` token number or `null`), and `sentToVitalSigns` (count of tokens in `Vital Signs`, `Consultation`, or `Completed`).
+- `GET /api/reception/queue`
+  - Returns tokens in `stage = 'Reception'` ordered **FIFO** (`stageUpdatedAt ASC, issuedAt ASC`), with optional `visitType` filter (`All` | `Walk-in` | `Appointment`) and `appointmentWaitingCount`.
+- `POST /api/tokens/vital`
+  - Creates a new token directly in `stage = 'Vital Signs'` (`status = 'Waiting'`), accepting `patientName`, optional `comments` (stored in `patientMeta`), `visitType` (default `'Walk-in'`), and `doctorId`, and broadcasts via WebSocket.
+- `PATCH /api/tokens/:id/call`
+  - Marks a token as `'In Progress'` at its current stage (and if another token is currently `'In Progress'` at that stage/station, handles single-active-call state). Broadcasts via WebSocket.
+- `POST /api/tokens/:id/recall`
+  - Broadcasts a WebSocket recall event for TV/audio display without changing token stage.
+- `PATCH /api/tokens/:id/hold`
+  - Sets token `status = 'On Hold'` and broadcasts via WebSocket.
+- `DELETE /api/tokens/:id`
+  - Removes/cancels a token from the reception queue and broadcasts via WebSocket.
+
+### 4.2 Vital Signs Station (`/vitals`)
+- `GET /api/vitals/summary`
+  - Returns `waitingForVitals`, `inProgress` (active `In Progress` token number or `null`), and `forwardedToDoctors` (count of tokens in `Consultation` or `Completed`).
+- `GET /api/vitals/queue`
+  - Returns tokens in `stage = 'Vital Signs'` ordered **FIFO** (`stageUpdatedAt ASC, issuedAt ASC`).
+- `PATCH /api/tokens/:id/transfer`
+  - Transfers a token from `Vital Signs` to `Consultation` for a selected `doctorId`: sets `stage = 'Consultation'`, `status = 'Waiting'`, `doctorId`, `assignedTo = doctor.name`, updates `stageUpdatedAt`, and optionally saves `vitals` (`{ bp, temp, hr, spo2, weight? }`). Broadcasts via WebSocket.
+- Uses shared token actions: `PATCH /api/tokens/:id/call`, `POST /api/tokens/:id/recall`, `PATCH /api/tokens/:id/hold`.
+
+### 4.3 Doctor Consultation Console (`/doctor`)
+- `GET /api/doctors/:id/console`
+  - Returns KPIs (`myWaitingQueue`, `currentPatientToken`, `completedToday`), the active `'In Progress'` token (including `vitals`), and the doctor's waiting queue (`stage = 'Consultation'`, `doctorId = :id`, `status != 'In Progress'`) ordered **FIFO** (`stageUpdatedAt ASC, issuedAt ASC`).
+- `PATCH /api/tokens/:id/complete`
+  - Marks consultation as completed: sets `stage = 'Completed'`, `status = 'Completed'`, `completedAt = now()`, saves optional `consultationNotes`, updates the doctor's status to `'Available'`, and broadcasts via WebSocket.
+- Uses `PATCH /api/tokens/:id/call` (also updates doctor's status to `'In Consultation'`) and `POST /api/tokens/:id/recall`.
+
+---
+
+## 5. Real-Time Updates (WebSocket)
 - WebSocket server attached to the HTTP server in `src/server.ts`.
 - Emits events on:
-  - Token created / stage changed / status changed
+  - Token created / called / recalled / held / removed / transferred / completed
   - Doctor availability status changed
   - Role permission matrix updated
 
 ---
 
-## 5. Deferred Features (Later Phases)
+## 6. Deferred Features (Later Phases)
 - **Kiosk & TV Display Management** (`/admin/kiosk` — kiosk devices, kiosk config, TV devices, TV layout config).
-- **Operational Portals** (`/reception`, `/vitals`, `/doctor` — role-specific workflows, vitals recording, calling next patient).
 
 ---
 
-## 6. Decisions Locked In
+## 7. Decisions Locked In
 1. **Authentication:** HTTP-only cookie JWT with RBAC middleware protecting admin/staff endpoints.
 2. **Token Creation:** `POST /api/tokens` included for creating Walk-in and Appointment tokens.
 3. **Doctors:** `avgConsultMinutes` removed from the doctor profile schema and endpoints.
 4. **Doctor-User Sync:** Creating, updating, or disabling/enabling a `Doctor` user in Staff & Users automatically creates/updates the linked `doctors` record.
+5. **Queue Ordering:** All operational queues (Reception, Vital Signs, and Doctor Consultation) strictly follow **FIFO** (`stageUpdatedAt ASC, issuedAt ASC`).

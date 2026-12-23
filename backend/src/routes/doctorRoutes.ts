@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   createDoctor,
   deleteDoctor,
+  getDoctorConsoleHandler,
   getDoctors,
   updateDoctor,
 } from "../controllers/doctorController.js";
@@ -9,7 +10,7 @@ import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
-router.use(authenticate, requireRole("Admin"));
+router.use(authenticate);
 
 /**
  * @openapi
@@ -38,7 +39,7 @@ router.use(authenticate, requireRole("Admin"));
  *       403:
  *         description: Insufficient role permissions
  */
-router.get("/", getDoctors);
+router.get("/", requireRole("Admin"), getDoctors);
 
 /**
  * @openapi
@@ -85,7 +86,7 @@ router.get("/", getDoctors);
  *       409:
  *         description: Linked user already assigned to another doctor profile
  */
-router.post("/", createDoctor);
+router.post("/", requireRole("Admin"), createDoctor);
 
 /**
  * @openapi
@@ -138,7 +139,7 @@ router.post("/", createDoctor);
  *       409:
  *         description: Linked user already assigned to another doctor profile
  */
-router.patch("/:id", updateDoctor);
+router.patch("/:id", requireRole("Admin"), updateDoctor);
 
 /**
  * @openapi
@@ -167,6 +168,37 @@ router.patch("/:id", updateDoctor);
  *       409:
  *         description: Doctor has active non-completed tokens in queue
  */
-router.delete("/:id", deleteDoctor);
+router.delete("/:id", requireRole("Admin"), deleteDoctor);
+
+/**
+ * @openapi
+ * /api/doctors/{id}/console:
+ *   get:
+ *     summary: Get Doctor Consultation Console KPIs, active patient, and FIFO waiting queue
+ *     tags: [Doctors]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Doctor Consultation Console data
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Insufficient role permissions
+ *       404:
+ *         description: Doctor not found
+ */
+router.get(
+  "/:id/console",
+  requireRole("Admin", "Doctor"),
+  getDoctorConsoleHandler,
+);
 
 export default router;

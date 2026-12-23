@@ -40,6 +40,11 @@ export interface WebSocketEventPayloads {
   "token:created": TokenEventPayload;
   "token:stage_changed": TokenEventPayload;
   "token:status_changed": TokenEventPayload;
+  "token:called": TokenEventPayload;
+  "token:recalled": TokenEventPayload;
+  "token:held": TokenEventPayload;
+  "token:deleted": TokenEventPayload;
+  "token:completed": TokenEventPayload;
   "doctor:status_changed": DoctorStatusEventPayload;
   "role_permissions:updated": RolePermissionsEventPayload;
 }
