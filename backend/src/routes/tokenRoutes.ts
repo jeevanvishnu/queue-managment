@@ -1,5 +1,15 @@
 import { Router } from "express";
-import { createToken, updateStage } from "../controllers/tokenController.js";
+import {
+  callTokenHandler,
+  completeTokenHandler,
+  createToken,
+  createVitalToken,
+  deleteTokenHandler,
+  holdTokenHandler,
+  recallTokenHandler,
+  transferTokenHandler,
+  updateStage,
+} from "../controllers/tokenController.js";
 import { authenticate } from "../middlewares/authMiddleware.js";
 
 const router = Router();
@@ -50,6 +60,43 @@ router.use(authenticate);
  *         description: Assigned doctor not found
  */
 router.post("/", createToken);
+
+/**
+ * @openapi
+ * /api/tokens/vital:
+ *   post:
+ *     summary: Create a new token directly in Vital Signs stage and broadcast via WebSocket
+ *     tags: [Tokens]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [patientName]
+ *             properties:
+ *               patientName:
+ *                 type: string
+ *               comments:
+ *                 type: string
+ *               visitType:
+ *                 type: string
+ *                 enum: [Walk-in, Appointment]
+ *               doctorId:
+ *                 type: string
+ *                 format: uuid
+ *                 nullable: true
+ *     responses:
+ *       201:
+ *         description: Created Vital Signs token
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Assigned doctor not found
+ */
+router.post("/vital", createVitalToken);
 
 /**
  * @openapi
@@ -112,5 +159,199 @@ router.post("/", createToken);
  *         description: Token or doctor not found
  */
 router.patch("/:id/stage", updateStage);
+
+/**
+ * @openapi
+ * /api/tokens/{id}/call:
+ *   patch:
+ *     summary: Mark a token as In Progress at its current stage and broadcast via WebSocket
+ *     tags: [Tokens]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               assignedTo:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Called token
+ *       400:
+ *         description: Validation error or completed token
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Token not found
+ */
+router.patch("/:id/call", callTokenHandler);
+
+/**
+ * @openapi
+ * /api/tokens/{id}/recall:
+ *   post:
+ *     summary: Broadcast a WebSocket recall event for a token without changing its stage
+ *     tags: [Tokens]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Recalled token
+ *       400:
+ *         description: Validation error or completed token
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Token not found
+ */
+router.post("/:id/recall", recallTokenHandler);
+
+/**
+ * @openapi
+ * /api/tokens/{id}/hold:
+ *   patch:
+ *     summary: Set a token status to On Hold and broadcast via WebSocket
+ *     tags: [Tokens]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Token placed on hold
+ *       400:
+ *         description: Validation error or completed token
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Token not found
+ */
+router.patch("/:id/hold", holdTokenHandler);
+
+/**
+ * @openapi
+ * /api/tokens/{id}/transfer:
+ *   patch:
+ *     summary: Transfer a token from Vital Signs to Consultation for a selected doctor
+ *     tags: [Tokens]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [doctorId]
+ *             properties:
+ *               doctorId:
+ *                 type: string
+ *                 format: uuid
+ *               vitals:
+ *                 type: object
+ *                 nullable: true
+ *                 properties:
+ *                   bp:
+ *                     type: string
+ *                   temp:
+ *                     type: string
+ *                   hr:
+ *                     type: string
+ *                   spo2:
+ *                     type: string
+ *                   weight:
+ *                     type: string
+ *     responses:
+ *       200:
+ *         description: Transferred token
+ *       400:
+ *         description: Validation error or completed token
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Token or doctor not found
+ */
+router.patch("/:id/transfer", transferTokenHandler);
+
+/**
+ * @openapi
+ * /api/tokens/{id}/complete:
+ *   patch:
+ *     summary: Complete a consultation token, save optional notes, and set doctor status to Available
+ *     tags: [Tokens]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               consultationNotes:
+ *                 type: string
+ *                 nullable: true
+ *     responses:
+ *       200:
+ *         description: Completed consultation token
+ *       400:
+ *         description: Validation error or token already completed
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Token not found
+ */
+router.patch("/:id/complete", completeTokenHandler);
+
+/**
+ * @openapi
+ * /api/tokens/{id}:
+ *   delete:
+ *     summary: Remove/cancel a token from the queue and broadcast via WebSocket
+ *     tags: [Tokens]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Deleted token
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Authentication required
+ *       404:
+ *         description: Token not found
+ */
+router.delete("/:id", deleteTokenHandler);
 
 export default router;

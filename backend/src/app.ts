@@ -11,9 +11,11 @@ import {
 import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
 import doctorRoutes from "./routes/doctorRoutes.js";
+import receptionRoutes from "./routes/receptionRoutes.js";
 import roleRoutes from "./routes/roleRoutes.js";
 import tokenRoutes from "./routes/tokenRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
+import vitalsRoutes from "./routes/vitalsRoutes.js";
 
 const app = express();
 
@@ -49,6 +51,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/doctors", doctorRoutes);
 app.use("/api/tokens", tokenRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/reception", receptionRoutes);
+app.use("/api/vitals", vitalsRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

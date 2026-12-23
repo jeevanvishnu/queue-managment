@@ -4,6 +4,7 @@ import { AppError } from "../middlewares/errorMiddleware.js";
 import {
   createDoctorProfile,
   deleteDoctorProfile,
+  getDoctorConsole,
   listDoctors,
   updateDoctorProfile,
 } from "../service/doctorService.js";
@@ -162,6 +163,30 @@ export async function deleteDoctor(
     res.status(200).json({
       success: true,
       data: deleted,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Returns Doctor Consultation Console KPIs, active patient, and FIFO waiting queue.
+ */
+export async function getDoctorConsoleHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = doctorIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const result = await getDoctorConsole(parsedParams.data.id);
+    res.status(200).json({
+      success: true,
+      data: result,
     });
   } catch (error) {
     next(error);

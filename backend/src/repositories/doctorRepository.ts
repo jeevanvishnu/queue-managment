@@ -1,10 +1,13 @@
 import {
   and,
+  asc,
   count,
   desc,
   eq,
+  gte,
   ilike,
   isNotNull,
+  lt,
   ne,
   or,
   type SQL,
@@ -16,7 +19,7 @@ import {
   type DoctorStatus,
   type NewDoctor,
 } from "../models/doctorModel.js";
-import { tokens } from "../models/tokenModel.js";
+import { tokens, type Token } from "../models/tokenModel.js";
 
 export interface DoctorListFilters {
   status?: DoctorStatus;
@@ -196,4 +199,42 @@ export async function deleteDoctorById(id: string): Promise<Doctor | null> {
   const db = getDatabase();
   const rows = await db.delete(doctors).where(eq(doctors.id, id)).returning();
   return rows[0] ?? null;
+}
+
+/**
+ * Returns Consultation tokens for a doctor ordered strictly FIFO (stageUpdatedAt ASC, issuedAt ASC).
+ */
+export async function findDoctorConsultationTokensFifo(
+  doctorId: string,
+): Promise<Token[]> {
+  const db = getDatabase();
+  return db
+    .select()
+    .from(tokens)
+    .where(and(eq(tokens.doctorId, doctorId), eq(tokens.stage, "Consultation")))
+    .orderBy(asc(tokens.stageUpdatedAt), asc(tokens.issuedAt));
+}
+
+/**
+ * Counts tokens completed today by a specific doctor.
+ */
+export async function countDoctorCompletedToday(
+  doctorId: string,
+  startOfToday: Date,
+  startOfTomorrow: Date,
+): Promise<number> {
+  const db = getDatabase();
+  const rows = await db
+    .select({ total: count(tokens.id) })
+    .from(tokens)
+    .where(
+      and(
+        eq(tokens.doctorId, doctorId),
+        eq(tokens.stage, "Completed"),
+        isNotNull(tokens.completedAt),
+        gte(tokens.completedAt, startOfToday),
+        lt(tokens.completedAt, startOfTomorrow),
+      ),
+    );
+  return Number(rows[0]?.total ?? 0);
 }
