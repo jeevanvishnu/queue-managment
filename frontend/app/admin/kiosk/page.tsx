@@ -1,16 +1,33 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
-import { useClinicStore } from "@/components/ClinicProvider";
-import { StatusPill } from "@/components/ui/StatusPill";
 import { KioskPreviewCard } from "@/components/kiosk/KioskPreviewCard";
 import { TvPreviewCard } from "@/components/kiosk/TvPreviewCard";
+import { StatusPill } from "@/components/ui/StatusPill";
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import {
+  createAdminAd,
+  deleteAdminAd,
+  fetchAdminAds,
+  fetchAdminKioskConfig,
+  fetchAdminTvConfig,
+  toggleAdminAdStatus,
+  updateAdminAd,
+  updateAdminKioskConfig,
+  updateAdminTvConfig,
+  uploadAdminAdMedia,
+} from "@/lib/store/slices/kioskAdminSlice";
+import type {
+  AdDisplayTarget,
+  AdItem,
+  AdMediaType,
+  UpdateKioskConfigPayload,
+  UpdateTvConfigPayload,
+} from "@/lib/types";
 
 type ActiveTab = "kiosk" | "tv" | "ads";
-
-type AdMediaType = "image" | "video";
-type AdDisplayTarget = "all" | "kiosk" | "reception" | "doctor";
 
 const AD_DISPLAY_LABELS: Record<AdDisplayTarget, string> = {
   all: "All Displays",
@@ -19,156 +36,410 @@ const AD_DISPLAY_LABELS: Record<AdDisplayTarget, string> = {
   doctor: "Doctor",
 };
 
-interface KioskAd {
-  id: string;
-  title: string;
-  mediaType: AdMediaType;
-  mediaUrl: string;
-  durationSec: number;
-  displayTarget: AdDisplayTarget;
-  active: boolean;
+const DEFAULT_KIOSK_FORM: UpdateKioskConfigPayload & {
+  kioskDisplayEnabled: boolean;
+  kioskOfflineMessage: string;
+} = {
+  kioskDisplayEnabled: true,
+  kioskOfflineMessage:
+    "Self-service kiosk is currently offline. Please proceed to the reception desk.",
+};
+
+const DEFAULT_TV_FORM: UpdateTvConfigPayload & {
+  tvDisplayEnabled: boolean;
+  receptionTvEnabled: boolean;
+  doctorTvEnabled: boolean;
+  tvOfflineMessage: string;
+} = {
+  tvDisplayEnabled: true,
+  receptionTvEnabled: true,
+  doctorTvEnabled: true,
+  tvOfflineMessage:
+    "Waiting-room display is currently offline. Please listen for staff announcements.",
+};
+
+function ToggleButton({
+  checked,
+  onToggle,
+  ariaLabel,
+  disabled,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onToggle}
+      aria-label={ariaLabel}
+      aria-pressed={checked}
+      className={`w-10 h-6 rounded-full p-0.5 transition-colors inline-flex items-center disabled:opacity-50 ${
+        checked ? "bg-[#0D9488]" : "bg-[#E4E4E7]"
+      }`}
+    >
+      <span
+        className={`w-5 h-5 rounded-full bg-white transition-transform ${
+          checked ? "translate-x-4" : "translate-x-0"
+        }`}
+      />
+    </button>
+  );
 }
 
-const INITIAL_ADS: KioskAd[] = [
-  {
-    id: "ad-1",
-    title: "Seasonal Flu Vaccination Drive",
-    mediaType: "image",
-    mediaUrl: "/logo.webp",
-    durationSec: 10,
-    displayTarget: "all",
-    active: true,
-  },
-  {
-    id: "ad-2",
-    title: "Annual Health Checkup Package",
-    mediaType: "video",
-    mediaUrl: "https://www.w3schools.com/html/mov_bbb.mp4",
-    durationSec: 15,
-    displayTarget: "all",
-    active: true,
-  },
-];
-
 export default function KioskManagementPage() {
+  const dispatch = useAppDispatch();
   const {
-    kiosks,
     kioskConfig,
-    tvDevices,
     tvConfig,
-    toggleKioskDevice,
-    updateKioskConfig,
-    toggleTvDevice,
-  } = useClinicStore();
+    ads,
+    loadingKiosk,
+    loadingTv,
+    loadingAds,
+    savingKiosk,
+    savingTv,
+    uploadingMedia,
+    savingAd,
+    mutatingAdIds,
+  } = useAppSelector((state) => state.kioskAdmin);
+  const { kioskConfigVersion, tvConfigVersion, adsVersion } = useAppSelector(
+    (state) => state.realtime,
+  );
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("kiosk");
-  const [savedToast, setSavedToast] = useState<string | null>(null);
 
-  // Ads Management state
-  const [ads, setAds] = useState<KioskAd[]>(INITIAL_ADS);
+  const [kioskDraft, setKioskDraft] = useState<Partial<typeof DEFAULT_KIOSK_FORM>>({});
+  const [tvDraft, setTvDraft] = useState<Partial<typeof DEFAULT_TV_FORM>>({});
+
+  const kioskForm = useMemo(
+    () => ({
+      ...DEFAULT_KIOSK_FORM,
+      ...(kioskConfig ?? {}),
+      ...kioskDraft,
+    }),
+    [kioskConfig, kioskDraft],
+  );
+
+  const tvForm = useMemo(
+    () => ({
+      ...DEFAULT_TV_FORM,
+      ...(tvConfig ?? {}),
+      ...tvDraft,
+    }),
+    [tvConfig, tvDraft],
+  );
+
+  // Ads Management form & filter state
+  const [adFilterTarget, setAdFilterTarget] = useState<AdDisplayTarget | "all_filter">(
+    "all_filter",
+  );
+  const [editingAdId, setEditingAdId] = useState<string | null>(null);
   const [adTitle, setAdTitle] = useState("");
   const [adMediaType, setAdMediaType] = useState<AdMediaType>("image");
-  const [adMediaUrl, setAdMediaUrl] = useState("");
+  const [adCloudinaryUrl, setAdCloudinaryUrl] = useState("");
+  const [adCloudinaryPublicId, setAdCloudinaryPublicId] = useState("");
   const [adDuration, setAdDuration] = useState(10);
   const [adDisplayTarget, setAdDisplayTarget] = useState<AdDisplayTarget>("all");
-  const [selectedAdId, setSelectedAdId] = useState<string>("ad-1");
+  const [adText, setAdText] = useState("");
+  const [adSortOrder, setAdSortOrder] = useState(0);
+  const [adActive, setAdActive] = useState(true);
+  const [selectedAdId, setSelectedAdId] = useState<string>("");
 
-  function showToast(message: string) {
-    setSavedToast(message);
-    setTimeout(() => setSavedToast(null), 3000);
+  // Initial data load (GET errors only per AGENTS.md)
+  useEffect(() => {
+    void dispatch(fetchAdminKioskConfig())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+    void dispatch(fetchAdminTvConfig())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+    void dispatch(fetchAdminAds())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+  }, [dispatch]);
+
+  // Real-time WebSocket auto-refresh
+  useEffect(() => {
+    if (kioskConfigVersion === 0) return;
+    void dispatch(fetchAdminKioskConfig())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+  }, [dispatch, kioskConfigVersion]);
+
+  useEffect(() => {
+    if (tvConfigVersion === 0) return;
+    void dispatch(fetchAdminTvConfig())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+  }, [dispatch, tvConfigVersion]);
+
+  useEffect(() => {
+    if (adsVersion === 0) return;
+    void dispatch(fetchAdminAds())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+  }, [dispatch, adsVersion]);
+
+  function updateKioskField<K extends keyof typeof DEFAULT_KIOSK_FORM>(
+    key: K,
+    value: (typeof DEFAULT_KIOSK_FORM)[K],
+  ) {
+    setKioskDraft((prev) => ({ ...prev, [key]: value }));
   }
 
-  function handlePublish() {
-    const messages: Record<ActiveTab, string> = {
-      kiosk: "Kiosk configuration published to active terminals.",
-      tv: "TV display settings published to connected screens.",
-      ads: "Advertisement playlist published to kiosk and TV screens.",
-    };
-    showToast(messages[activeTab]);
+  function updateTvField<K extends keyof typeof DEFAULT_TV_FORM>(
+    key: K,
+    value: (typeof DEFAULT_TV_FORM)[K],
+  ) {
+    setTvDraft((prev) => ({ ...prev, [key]: value }));
   }
 
-  function handleAdFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const objectUrl = URL.createObjectURL(file);
-    setAdMediaUrl(objectUrl);
-    if (!adTitle.trim()) {
-      setAdTitle(file.name.replace(/\.[^/.]+$/, ""));
-    }
-    if (file.type.startsWith("video/")) {
-      setAdMediaType("video");
-    } else if (file.type.startsWith("image/")) {
-      setAdMediaType("image");
-    }
-  }
+  const filteredAds = useMemo(() => {
+    if (adFilterTarget === "all_filter") return ads;
+    return ads.filter((ad) => ad.displayTarget === adFilterTarget);
+  }, [ads, adFilterTarget]);
 
-  function handleAddAd(e: FormEvent) {
-    e.preventDefault();
-    if (!adTitle.trim() || !adMediaUrl.trim()) return;
-    const newAd: KioskAd = {
-      id: `ad-${Date.now()}`,
-      title: adTitle.trim(),
-      mediaType: adMediaType,
-      mediaUrl: adMediaUrl.trim(),
-      durationSec: Math.max(3, Number(adDuration) || 10),
-      displayTarget: adDisplayTarget,
-      active: true,
-    };
-    setAds((prev) => [newAd, ...prev]);
-    setSelectedAdId(newAd.id);
+  const previewAd: AdItem | null =
+    ads.find((ad) => ad.id === selectedAdId) ?? filteredAds[0] ?? ads[0] ?? null;
+
+  function resetAdForm() {
+    setEditingAdId(null);
     setAdTitle("");
-    setAdMediaUrl("");
+    setAdMediaType("image");
+    setAdCloudinaryUrl("");
+    setAdCloudinaryPublicId("");
     setAdDuration(10);
     setAdDisplayTarget("all");
-    showToast(`Added "${newAd.title}" to advertisement playlist.`);
+    setAdText("");
+    setAdSortOrder(0);
+    setAdActive(true);
   }
 
-  function handleToggleAd(id: string) {
-    setAds((prev) =>
-      prev.map((ad) => (ad.id === id ? { ...ad, active: !ad.active } : ad))
-    );
+  function populateAdForEdit(ad: AdItem) {
+    setEditingAdId(ad.id);
+    setSelectedAdId(ad.id);
+    setAdTitle(ad.title);
+    setAdMediaType(ad.mediaType);
+    setAdCloudinaryUrl(ad.cloudinaryUrl);
+    setAdCloudinaryPublicId(ad.cloudinaryPublicId);
+    setAdDuration(ad.durationSec);
+    setAdDisplayTarget(ad.displayTarget);
+    setAdText(ad.adText ?? "");
+    setAdSortOrder(ad.sortOrder);
+    setAdActive(ad.active);
   }
 
-  function handleDeleteAd(id: string) {
-    setAds((prev) => {
-      const next = prev.filter((ad) => ad.id !== id);
-      if (selectedAdId === id) {
-        setSelectedAdId(next[0]?.id ?? "");
-      }
-      return next;
+  async function handleSaveKioskSettings() {
+    const promise = dispatch(updateAdminKioskConfig(kioskForm)).unwrap();
+    toast.promise(promise, {
+      loading: "Saving kiosk configuration...",
+      success: "Kiosk configuration updated",
+      error: (err: string) => err,
     });
-    showToast("Advertisement deleted.");
+    try {
+      await promise;
+      setKioskDraft({});
+    } catch {
+      // Error toast already handled by toast.promise
+    }
   }
 
-  const previewAd = ads.find((ad) => ad.id === selectedAdId) ?? ads[0] ?? null;
+  async function handleSaveTvSettings() {
+    const promise = dispatch(updateAdminTvConfig(tvForm)).unwrap();
+    toast.promise(promise, {
+      loading: "Saving TV display settings...",
+      success: "TV display settings updated",
+      error: (err: string) => err,
+    });
+    try {
+      await promise;
+      setTvDraft({});
+    } catch {
+      // Error toast already handled by toast.promise
+    }
+  }
+
+  async function handleAdFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+      toast.error("Please select a valid image or video file.");
+      return;
+    }
+
+    const promise = dispatch(uploadAdminAdMedia(file)).unwrap();
+    toast.promise(promise, {
+      loading: "Uploading media to Cloudinary...",
+      success: "Media uploaded",
+      error: (err: string) => err,
+    });
+
+    try {
+      const uploaded = await promise;
+      setAdCloudinaryUrl(uploaded.cloudinaryUrl);
+      setAdCloudinaryPublicId(uploaded.cloudinaryPublicId);
+      setAdMediaType(uploaded.mediaType);
+      if (!adTitle.trim()) {
+        setAdTitle(file.name.replace(/\.[^/.]+$/, ""));
+      }
+    } catch {
+      // Error toast already handled by toast.promise
+    }
+  }
+
+  async function handleSubmitAd(e: FormEvent) {
+    e.preventDefault();
+    if (!adTitle.trim()) {
+      toast.error("Please enter an advertisement title.");
+      return;
+    }
+    if (!adCloudinaryUrl.trim() || !adCloudinaryPublicId.trim()) {
+      toast.error("Please upload an image or video first.");
+      return;
+    }
+
+    const normalizedDuration = Math.min(120, Math.max(3, Number(adDuration) || 10));
+    const normalizedSortOrder = Math.max(0, Number(adSortOrder) || 0);
+    const normalizedAdText = adText.trim() ? adText.trim() : null;
+
+    if (editingAdId) {
+      const promise = dispatch(
+        updateAdminAd({
+          id: editingAdId,
+          payload: {
+            title: adTitle.trim(),
+            mediaType: adMediaType,
+            cloudinaryPublicId: adCloudinaryPublicId,
+            cloudinaryUrl: adCloudinaryUrl,
+            durationSec: normalizedDuration,
+            displayTarget: adDisplayTarget,
+            adText: normalizedAdText,
+            active: adActive,
+            sortOrder: normalizedSortOrder,
+          },
+        }),
+      ).unwrap();
+
+      toast.promise(promise, {
+        loading: "Updating advertisement...",
+        success: "Advertisement updated",
+        error: (err: string) => err,
+      });
+
+      try {
+        const updated = await promise;
+        setSelectedAdId(updated.id);
+        resetAdForm();
+      } catch {
+        // Error toast already handled by toast.promise
+      }
+      return;
+    }
+
+    const promise = dispatch(
+      createAdminAd({
+        title: adTitle.trim(),
+        mediaType: adMediaType,
+        cloudinaryPublicId: adCloudinaryPublicId,
+        cloudinaryUrl: adCloudinaryUrl,
+        durationSec: normalizedDuration,
+        displayTarget: adDisplayTarget,
+        adText: normalizedAdText,
+        active: adActive,
+        sortOrder: normalizedSortOrder,
+      }),
+    ).unwrap();
+
+    toast.promise(promise, {
+      loading: "Creating advertisement...",
+      success: "Advertisement created",
+      error: (err: string) => err,
+    });
+
+    try {
+      const created = await promise;
+      setSelectedAdId(created.id);
+      resetAdForm();
+    } catch {
+      // Error toast already handled by toast.promise
+    }
+  }
+
+  async function handleToggleAd(ad: AdItem) {
+    const promise = dispatch(
+      toggleAdminAdStatus({ id: ad.id, active: !ad.active }),
+    ).unwrap();
+    toast.promise(promise, {
+      loading: "Updating advertisement status...",
+      success: ad.active ? "Advertisement paused" : "Advertisement activated",
+      error: (err: string) => err,
+    });
+    await promise.catch(() => undefined);
+  }
+
+  async function handleDeleteAd(ad: AdItem) {
+    const promise = dispatch(deleteAdminAd(ad.id)).unwrap();
+    toast.promise(promise, {
+      loading: "Deleting advertisement...",
+      success: "Advertisement deleted",
+      error: (err: string) => err,
+    });
+
+    try {
+      await promise;
+      if (editingAdId === ad.id) {
+        resetAdForm();
+      }
+      if (selectedAdId === ad.id) {
+        setSelectedAdId("");
+      }
+    } catch {
+      // Error toast already handled by toast.promise
+    }
+  }
 
   return (
     <AdminShell
       title="Kiosk & TV Display Management"
-      subtitle="Modify self-service check-in kiosks and waiting-room TV queue boards"
+      subtitle="Configure self-service check-in kiosks, waiting-room TV boards, and advertisement playlists"
       actions={
-        <button
-          type="button"
-          onClick={handlePublish}
-          className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press"
-        >
-          Save & Publish
-        </button>
-      }
-    >
-      {savedToast && (
-        <div className="mb-4 px-4 py-3 rounded-xl bg-[#F0FDFA] text-[#0F766E] text-[13px] font-medium flex items-center justify-between">
-          <span>{savedToast}</span>
+        activeTab === "kiosk" ? (
           <button
             type="button"
-            onClick={() => setSavedToast(null)}
-            className="text-xs underline"
+            disabled={savingKiosk || loadingKiosk}
+            onClick={handleSaveKioskSettings}
+            className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[13px] font-medium tactile-press"
           >
-            Dismiss
+            {savingKiosk ? "Saving..." : "Save & Publish"}
           </button>
-        </div>
-      )}
-
+        ) : activeTab === "tv" ? (
+          <button
+            type="button"
+            disabled={savingTv || loadingTv}
+            onClick={handleSaveTvSettings}
+            className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[13px] font-medium tactile-press"
+          >
+            {savingTv ? "Saving..." : "Save & Publish"}
+          </button>
+        ) : null
+      }
+    >
       {/* Segmented Tab Control */}
       <div className="inline-flex flex-wrap p-1 bg-white rounded-xl mb-4 gap-1">
         {[
@@ -193,120 +464,174 @@ export default function KioskManagementPage() {
 
       {activeTab === "kiosk" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Kiosk Settings & Devices */}
+          {/* Kiosk Settings */}
           <div className="lg:col-span-7 flex flex-col gap-4">
             <section className="bg-white rounded-2xl p-6">
-              <h2 className="text-[18px] font-medium text-[#141418] mb-4">
-                Registered Kiosk Terminals
-              </h2>
-              <div className="flex flex-col gap-3">
-                {kiosks.map((device) => (
-                  <div
-                    key={device.id}
-                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F7F7F8]"
-                  >
-                    <div>
-                      <div className="text-[14px] font-medium text-[#141418]">
-                        {device.name}
-                      </div>
-                      <div className="text-[12px] text-[#71717A]">
-                        {device.location} • Heartbeat: {device.lastHeartbeat}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <StatusPill
-                        label={device.online ? "Online" : "Offline"}
-                        tone={device.online ? "positive" : "neutral"}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => toggleKioskDevice(device.id)}
-                        aria-label={`Toggle ${device.name}`}
-                        className={`w-10 h-6 rounded-full p-0.5 transition-colors inline-flex items-center ${
-                          device.enabled ? "bg-[#0D9488]" : "bg-[#E4E4E7]"
-                        }`}
-                      >
-                        <span
-                          className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                            device.enabled ? "translate-x-4" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div>
+                  <h2 className="text-[18px] font-medium text-[#141418]">
+                    Self-Service Display Status
+                  </h2>
+                  <p className="text-[12px] text-[#71717A]">
+                    Control whether the public <span className="font-mono">/</span> kiosk screen accepts check-ins
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusPill
+                    label={kioskForm.kioskDisplayEnabled ? "Online" : "Offline"}
+                    tone={kioskForm.kioskDisplayEnabled ? "positive" : "neutral"}
+                  />
+                  <ToggleButton
+                    checked={kioskForm.kioskDisplayEnabled}
+                    disabled={loadingKiosk || savingKiosk}
+                    ariaLabel="Toggle Self-Service Kiosk Display"
+                    onToggle={() =>
+                      updateKioskField(
+                        "kioskDisplayEnabled",
+                        !kioskForm.kioskDisplayEnabled,
+                      )
+                    }
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                  Kiosk Offline Message
+                </label>
+                <textarea
+                  rows={2}
+                  value={kioskForm.kioskOfflineMessage}
+                  onChange={(e) =>
+                    updateKioskField("kioskOfflineMessage", e.target.value)
+                  }
+                  placeholder="Displayed on / when Self-Service Kiosk is turned OFF"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66] resize-y"
+                />
               </div>
             </section>
           </div>
 
           {/* Kiosk Live Preview */}
           <div className="lg:col-span-5">
-            <KioskPreviewCard config={kioskConfig} />
+            <KioskPreviewCard />
           </div>
         </div>
       ) : activeTab === "tv" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* TV Settings & Screens */}
+          {/* TV Settings */}
           <div className="lg:col-span-7 flex flex-col gap-4">
-            <section className="bg-white rounded-2xl p-6">
-              <h2 className="text-[18px] font-medium text-[#141418] mb-4">
-                Connected TV Displays
-              </h2>
-              <div className="flex flex-col gap-3">
-                {tvDevices.map((tv) => (
-                  <div
-                    key={tv.id}
-                    className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F7F7F8]"
-                  >
-                    <div>
-                      <div className="text-[14px] font-medium text-[#141418]">
-                        {tv.name}
-                      </div>
-                      <div className="text-[12px] text-[#71717A]">
-                        Zone: {tv.zone}
-                      </div>
+            <section className="bg-white rounded-2xl p-6 flex flex-col gap-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[18px] font-medium text-[#141418]">
+                    TV Waiting-Room Display Status
+                  </h2>
+                  <p className="text-[12px] text-[#71717A]">
+                    Master and per-screen ON/OFF controls for{" "}
+                    <span className="font-mono">/reception-token</span> and{" "}
+                    <span className="font-mono">/doctor-token</span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusPill
+                    label={tvForm.tvDisplayEnabled ? "Online" : "Offline"}
+                    tone={tvForm.tvDisplayEnabled ? "positive" : "neutral"}
+                  />
+                  <ToggleButton
+                    checked={tvForm.tvDisplayEnabled}
+                    disabled={loadingTv || savingTv}
+                    ariaLabel="Toggle Master TV Display"
+                    onToggle={() =>
+                      updateTvField("tvDisplayEnabled", !tvForm.tvDisplayEnabled)
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#F7F7F8]">
+                  <div>
+                    <div className="text-[13px] font-medium text-[#141418]">
+                      Reception TV
                     </div>
-                    <div className="flex items-center gap-3">
-                      <StatusPill
-                        label={tv.online ? "Online" : "Offline"}
-                        tone={tv.online ? "positive" : "neutral"}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => toggleTvDevice(tv.id)}
-                        aria-label={`Toggle ${tv.name}`}
-                        className={`w-10 h-6 rounded-full p-0.5 transition-colors inline-flex items-center ${
-                          tv.enabled ? "bg-[#0D9488]" : "bg-[#E4E4E7]"
-                        }`}
-                      >
-                        <span
-                          className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                            tv.enabled ? "translate-x-4" : "translate-x-0"
-                          }`}
-                        />
-                      </button>
+                    <div className="text-[11px] font-mono text-[#71717A]">
+                      /reception-token
                     </div>
                   </div>
-                ))}
+                  <ToggleButton
+                    checked={tvForm.receptionTvEnabled}
+                    ariaLabel="Toggle Reception TV"
+                    onToggle={() =>
+                      updateTvField("receptionTvEnabled", !tvForm.receptionTvEnabled)
+                    }
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#F7F7F8]">
+                  <div>
+                    <div className="text-[13px] font-medium text-[#141418]">
+                      Doctor TV
+                    </div>
+                    <div className="text-[11px] font-mono text-[#71717A]">
+                      /doctor-token
+                    </div>
+                  </div>
+                  <ToggleButton
+                    checked={tvForm.doctorTvEnabled}
+                    ariaLabel="Toggle Doctor TV"
+                    onToggle={() =>
+                      updateTvField("doctorTvEnabled", !tvForm.doctorTvEnabled)
+                    }
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                  TV Offline Message
+                </label>
+                <textarea
+                  rows={2}
+                  value={tvForm.tvOfflineMessage}
+                  onChange={(e) =>
+                    updateTvField("tvOfflineMessage", e.target.value)
+                  }
+                  placeholder="Displayed on TV screens when toggled OFF"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66] resize-y"
+                />
               </div>
             </section>
           </div>
 
           {/* TV Live Preview */}
           <div className="lg:col-span-5">
-            <TvPreviewCard config={tvConfig} />
+            <TvPreviewCard />
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Add Ad & Playlist */}
+          {/* Add/Edit Ad & Playlist */}
           <div className="lg:col-span-7 flex flex-col gap-4">
             <section className="bg-white rounded-2xl p-6">
-              <h2 className="text-[18px] font-medium text-[#141418] mb-4">
-                Add Advertisement (Image / Video)
-              </h2>
+              <div className="flex items-center justify-between gap-2 mb-4">
+                <h2 className="text-[18px] font-medium text-[#141418]">
+                  {editingAdId
+                    ? "Edit Advertisement"
+                    : "Add Advertisement (Image / Video)"}
+                </h2>
+                {editingAdId && (
+                  <button
+                    type="button"
+                    onClick={resetAdForm}
+                    className="px-3 py-1.5 rounded-lg bg-[#F7F7F8] hover:bg-[#E4E4E7] text-[12px] font-medium text-[#52525B]"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
 
-              <form onSubmit={handleAddAd} className="flex flex-col gap-4">
+              <form onSubmit={handleSubmitAd} className="flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
@@ -337,7 +662,7 @@ export default function KioskManagementPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
                       Duration (sec)
@@ -363,11 +688,24 @@ export default function KioskManagementPage() {
                       }
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
                     >
-                      <option value="all">All</option>
+                      <option value="all">All Displays</option>
                       <option value="kiosk">Kiosk</option>
                       <option value="reception">Reception</option>
                       <option value="doctor">Doctor</option>
                     </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                      Sort Order
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={adSortOrder}
+                      onChange={(e) => setAdSortOrder(Number(e.target.value))}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] tabular-nums focus:outline-none focus:border-[#DB2C66]"
+                    />
                   </div>
                 </div>
 
@@ -376,115 +714,179 @@ export default function KioskManagementPage() {
                     Ads Screen Text
                   </label>
                   <textarea
-                    rows={3}
-                    value={kioskConfig.adsScreenText}
-                    onChange={(e) => updateKioskConfig({ adsScreenText: e.target.value })}
-                    placeholder="Enter promotional or ads message"
+                    rows={2}
+                    value={adText}
+                    onChange={(e) => setAdText(e.target.value)}
+                    placeholder="Optional promotional caption shown with this advertisement"
                     className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66] resize-y"
                   />
                 </div>
 
+                {adCloudinaryUrl && (
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F0FDFA] text-[#0F766E] text-[12px]">
+                    <span className="truncate font-mono">
+                      Uploaded: {adCloudinaryPublicId}
+                    </span>
+                    <span className="uppercase font-medium shrink-0">
+                      {adMediaType}
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#F7F7F8] hover:bg-[#E4E4E7]/60 text-[13px] font-medium text-[#141418] cursor-pointer">
-                    <span>Upload Image / Video</span>
-                    <input
-                      type="file"
-                      accept="image/*,video/*"
-                      onChange={handleAdFileChange}
-                      className="hidden"
-                    />
-                  </label>
+                  <div className="flex items-center gap-3">
+                    <label
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-[#F7F7F8] hover:bg-[#E4E4E7]/60 text-[13px] font-medium text-[#141418] cursor-pointer ${
+                        uploadingMedia ? "opacity-50 pointer-events-none" : ""
+                      }`}
+                    >
+                      <span>
+                        {uploadingMedia
+                          ? "Uploading..."
+                          : adCloudinaryUrl
+                            ? "Replace Image / Video"
+                            : "Upload Image / Video"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*,video/*"
+                        disabled={uploadingMedia}
+                        onChange={handleAdFileChange}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <label className="inline-flex items-center gap-2 text-[13px] text-[#52525B] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={adActive}
+                        onChange={(e) => setAdActive(e.target.checked)}
+                        className="rounded border-[#E4E4E7] accent-[#0D9488]"
+                      />
+                      Active immediately
+                    </label>
+                  </div>
 
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press"
+                    disabled={savingAd || uploadingMedia}
+                    className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[13px] font-medium tactile-press"
                   >
-                    Add Advertisement
+                    {savingAd
+                      ? editingAdId
+                        ? "Updating..."
+                        : "Creating..."
+                      : editingAdId
+                        ? "Update Advertisement"
+                        : "Add Advertisement"}
                   </button>
                 </div>
               </form>
             </section>
 
             <section className="bg-white rounded-2xl p-6">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="text-[18px] font-medium text-[#141418]">
-                  Ad Playlist ({ads.length})
+                  Ad Playlist ({filteredAds.length})
                 </h2>
+
+                <select
+                  value={adFilterTarget}
+                  onChange={(e) =>
+                    setAdFilterTarget(e.target.value as AdDisplayTarget | "all_filter")
+                  }
+                  aria-label="Filter advertisements by display screen"
+                  className="px-3 py-1.5 rounded-lg border border-[#E4E4E7] text-[12px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                >
+                  <option value="all_filter">All Screens</option>
+                  <option value="all">Target: All Displays</option>
+                  <option value="kiosk">Target: Kiosk</option>
+                  <option value="reception">Target: Reception</option>
+                  <option value="doctor">Target: Doctor</option>
+                </select>
               </div>
 
-              {ads.length === 0 ? (
+              {loadingAds && ads.length === 0 ? (
                 <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
-                  No advertisements added yet. Use the form above to add an image or video ad.
+                  Loading advertisements...
+                </div>
+              ) : filteredAds.length === 0 ? (
+                <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
+                  No advertisements found. Upload an image or video above to add one.
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
-                  {ads.map((ad) => (
-                    <div
-                      key={ad.id}
-                      onClick={() => setSelectedAdId(ad.id)}
-                      className={`flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F7F7F8] cursor-pointer border transition-colors ${
-                        previewAd?.id === ad.id
-                          ? "border-[#DB2C66]"
-                          : "border-transparent"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-14 h-10 rounded-lg bg-white border border-[#E4E4E7] overflow-hidden shrink-0 flex items-center justify-center">
-                          {ad.mediaType === "image" ? (
-                            <img
-                              src={ad.mediaUrl}
-                              alt={ad.title}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <span className="text-[10px] font-mono font-medium text-[#0F766E]">
-                              VIDEO
-                            </span>
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-[14px] font-medium text-[#141418] truncate">
-                            {ad.title}
-                          </div>
-                          <div className="text-[12px] text-[#71717A] capitalize">
-                            {ad.mediaType} • {ad.durationSec}s •{" "}
-                            {AD_DISPLAY_LABELS[ad.displayTarget]}
-                          </div>
-                        </div>
-                      </div>
-
+                  {filteredAds.map((ad) => {
+                    const isMutating = mutatingAdIds.includes(ad.id);
+                    return (
                       <div
-                        className="flex items-center gap-3 shrink-0"
-                        onClick={(e) => e.stopPropagation()}
+                        key={ad.id}
+                        onClick={() => setSelectedAdId(ad.id)}
+                        className={`flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F7F7F8] cursor-pointer border transition-colors ${
+                          previewAd?.id === ad.id
+                            ? "border-[#DB2C66]"
+                            : "border-transparent"
+                        }`}
                       >
-                        <StatusPill
-                          label={ad.active ? "Active" : "Paused"}
-                          tone={ad.active ? "positive" : "neutral"}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleToggleAd(ad.id)}
-                          aria-label={`Toggle ${ad.title}`}
-                          className={`w-10 h-6 rounded-full p-0.5 transition-colors inline-flex items-center ${
-                            ad.active ? "bg-[#0D9488]" : "bg-[#E4E4E7]"
-                          }`}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-14 h-10 rounded-lg bg-white border border-[#E4E4E7] overflow-hidden shrink-0 flex items-center justify-center">
+                            {ad.mediaType === "image" ? (
+                              <img
+                                src={ad.cloudinaryUrl}
+                                alt={ad.title}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <span className="text-[10px] font-mono font-medium text-[#0F766E]">
+                                VIDEO
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-medium text-[#141418] truncate">
+                              {ad.title}
+                            </div>
+                            <div className="text-[12px] text-[#71717A]">
+                              {ad.mediaType.toUpperCase()} • {ad.durationSec}s •{" "}
+                              {AD_DISPLAY_LABELS[ad.displayTarget]}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div
+                          className="flex items-center gap-2.5 shrink-0"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <span
-                            className={`w-5 h-5 rounded-full bg-white transition-transform ${
-                              ad.active ? "translate-x-4" : "translate-x-0"
-                            }`}
+                          <StatusPill
+                            label={ad.active ? "Active" : "Paused"}
+                            tone={ad.active ? "positive" : "neutral"}
                           />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteAd(ad.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#DC2626] text-[12px] font-medium text-[#DC2626]"
-                        >
-                          Delete
-                        </button>
+                          <ToggleButton
+                            checked={ad.active}
+                            disabled={isMutating}
+                            ariaLabel={`Toggle ${ad.title}`}
+                            onToggle={() => handleToggleAd(ad)}
+                          />
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => populateAdForEdit(ad)}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#141418] disabled:opacity-50 text-[12px] font-medium text-[#141418]"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => handleDeleteAd(ad)}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#DC2626] disabled:opacity-50 text-[12px] font-medium text-[#DC2626]"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -515,27 +917,34 @@ export default function KioskManagementPage() {
                     <div className="flex-1 flex items-center justify-center rounded-xl overflow-hidden bg-black/40 min-h-[210px]">
                       {previewAd.mediaType === "image" ? (
                         <img
-                          src={previewAd.mediaUrl}
+                          src={previewAd.cloudinaryUrl}
                           alt={previewAd.title}
                           className="max-h-[240px] w-full object-contain"
                         />
                       ) : (
                         <video
-                          key={previewAd.mediaUrl}
-                          src={previewAd.mediaUrl}
+                          key={previewAd.cloudinaryUrl}
+                          src={previewAd.cloudinaryUrl}
                           controls
                           muted
                           className="max-h-[240px] w-full object-contain"
                         />
                       )}
                     </div>
-                    <div className="mt-3 flex items-center justify-between text-white">
-                      <span className="text-[13px] font-medium truncate">
-                        {previewAd.title}
-                      </span>
-                      <span className="text-[11px] font-mono text-white/70 tabular-nums shrink-0 ml-2">
-                        {previewAd.durationSec}s
-                      </span>
+                    <div className="mt-3 flex flex-col gap-1 text-white">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[13px] font-medium truncate">
+                          {previewAd.title}
+                        </span>
+                        <span className="text-[11px] font-mono text-white/70 tabular-nums shrink-0 ml-2">
+                          {previewAd.durationSec}s
+                        </span>
+                      </div>
+                      {previewAd.adText && (
+                        <p className="text-[12px] text-white/75 line-clamp-2">
+                          {previewAd.adText}
+                        </p>
+                      )}
                     </div>
                   </>
                 ) : (

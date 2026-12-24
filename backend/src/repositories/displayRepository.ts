@@ -1,0 +1,80 @@
+import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { getDatabase } from "../config/db.js";
+import { doctors } from "../models/doctorModel.js";
+import { tokens } from "../models/tokenModel.js";
+
+export interface PublicReceptionTvRow {
+  id: string;
+  tokenNumber: string;
+  counter: string;
+  status: string;
+}
+
+export interface PublicDoctorTvRow {
+  id: string;
+  tokenNumber: string;
+  room: string;
+  doctor: string;
+  status: string;
+}
+
+/**
+ * Returns active Reception queue rows ordered with In Progress first, then FIFO.
+ */
+export async function findPublicReceptionTvRows(): Promise<
+  PublicReceptionTvRow[]
+> {
+  const db = getDatabase();
+  return db
+    .select({
+      id: tokens.id,
+      tokenNumber: tokens.tokenNumber,
+      counter: tokens.assignedTo,
+      status: tokens.status,
+    })
+    .from(tokens)
+    .where(and(eq(tokens.stage, "Reception"), ne(tokens.status, "Completed")))
+    .orderBy(
+      sql`CASE WHEN ${tokens.status} = 'In Progress' THEN 0 ELSE 1 END`,
+      asc(tokens.stageUpdatedAt),
+      asc(tokens.issuedAt),
+    );
+}
+
+/**
+ * Returns active Consultation queue rows with doctor room and name, In Progress first, then FIFO.
+ */
+export async function findPublicDoctorTvRows(): Promise<PublicDoctorTvRow[]> {
+  const db = getDatabase();
+  const rows = await db
+    .select({
+      id: tokens.id,
+      tokenNumber: tokens.tokenNumber,
+      assignedTo: tokens.assignedTo,
+      status: tokens.status,
+      doctorRoom: doctors.room,
+      doctorFirstName: doctors.firstName,
+      doctorLastName: doctors.lastName,
+    })
+    .from(tokens)
+    .leftJoin(doctors, eq(tokens.doctorId, doctors.id))
+    .where(
+      and(eq(tokens.stage, "Consultation"), ne(tokens.status, "Completed")),
+    )
+    .orderBy(
+      sql`CASE WHEN ${tokens.status} = 'In Progress' THEN 0 ELSE 1 END`,
+      asc(tokens.stageUpdatedAt),
+      asc(tokens.issuedAt),
+    );
+
+  return rows.map((row) => ({
+    id: row.id,
+    tokenNumber: row.tokenNumber,
+    room: row.doctorRoom ?? "Room —",
+    doctor:
+      row.doctorFirstName && row.doctorLastName
+        ? `Dr. ${row.doctorFirstName} ${row.doctorLastName}`
+        : row.assignedTo,
+    status: row.status,
+  }));
+}

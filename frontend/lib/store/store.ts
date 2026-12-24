@@ -3,10 +3,13 @@ import { authReducer } from "./slices/authSlice";
 import { dashboardReducer } from "./slices/dashboardSlice";
 import { doctorConsoleReducer } from "./slices/doctorConsoleSlice";
 import { doctorsReducer } from "./slices/doctorsSlice";
+import { kioskAdminReducer } from "./slices/kioskAdminSlice";
+import { kioskDisplayReducer } from "./slices/kioskDisplaySlice";
 import { realtimeReducer } from "./slices/realtimeSlice";
 import { receptionReducer } from "./slices/receptionSlice";
 import { rolesReducer } from "./slices/rolesSlice";
 import { toastReducer } from "./slices/toastSlice";
+import { tvDisplayReducer } from "./slices/tvDisplaySlice";
 import { usersReducer } from "./slices/usersSlice";
 import { vitalsReducer } from "./slices/vitalsSlice";
 
@@ -41,10 +44,13 @@ export function makeStore() {
       dashboard: dashboardReducer,
       doctorConsole: doctorConsoleReducer,
       doctors: doctorsReducer,
+      kioskAdmin: kioskAdminReducer,
+      kioskDisplay: kioskDisplayReducer,
       realtime: realtimeReducer,
       reception: receptionReducer,
       roles: rolesReducer,
       toast: toastReducer,
+      tvDisplay: tvDisplayReducer,
       users: usersReducer,
       vitals: vitalsReducer,
     },

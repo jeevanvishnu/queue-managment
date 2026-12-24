@@ -102,14 +102,6 @@ Per `backend/AGENTS.md`:
 | `id` | `varchar` (PK) | Singleton key `'default'` |
 | `kioskDisplayEnabled` | `boolean` | Default `true` (ON/OFF toggle for `/` self-service screen) |
 | `kioskOfflineMessage` | `text` | Message rendered on `/` when `kioskDisplayEnabled = false` (never `404`) |
-| `headline` | `varchar` | Kiosk welcome headline |
-| `showLogo` | `boolean` | Default `true` |
-| `enableWalkIn` | `boolean` | Default `true` |
-| `enableAppointment` | `boolean` | Default `true` |
-| `footerNote` | `varchar` | Kiosk footer text |
-| `languages` | `jsonb` | Supported kiosk languages (e.g., `["en", "ar"]`) |
-| `adsScreenText` | `text` | Default promotional/ads text shown on ad displays |
-| `adsLayoutMode` | `enum` | `'Split Screen' | 'Side by Side' | 'Bottom Banner' | 'Full Screen' | 'Off'` |
 | `tvDisplayEnabled` | `boolean` | Default `true` (ON/OFF toggle for TV waiting screens) |
 | `receptionTvEnabled` | `boolean` | Default `true` (ON/OFF toggle for `/reception-token`) |
 | `doctorTvEnabled` | `boolean` | Default `true` (ON/OFF toggle for `/doctor-token`) |
@@ -247,7 +239,7 @@ Per `backend/AGENTS.md`:
 
 ### 5.1 Admin Self-Service Kiosk Management (`/admin/kiosk` — Self-Service Kiosk Tab)
 - `GET /api/admin/kiosk`
-  - Returns current kiosk settings (`kioskDisplayEnabled`, `kioskOfflineMessage`, `headline`, `showLogo`, `enableWalkIn`, `enableAppointment`, `footerNote`, `languages`, `adsScreenText`, `adsLayoutMode`).
+  - Returns current kiosk settings (`kioskDisplayEnabled`, `kioskOfflineMessage`).
 - `PUT /api/admin/kiosk/config`
   - Updates kiosk settings, including the **Self-Service Display ON/OFF** toggle (`kioskDisplayEnabled`) and customizable `kioskOfflineMessage` shown on `/` when disabled. Broadcasts `kiosk:config_updated` via WebSocket.
 

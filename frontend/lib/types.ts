@@ -10,8 +10,6 @@ export type StaffStatus = "Active" | "Disabled";
 
 export type DoctorAvailability = "Available" | "In Consultation" | "On Break" | "Offline";
 
-export type TvLayoutMode = "Split View" | "Stage-wise Board" | "Doctor-wise Grid";
-
 export interface TokenItem {
   id: string;
   tokenNumber: string;
@@ -69,24 +67,6 @@ export interface KioskDevice {
   lastHeartbeat: string;
 }
 
-export type KioskAdsLayoutMode =
-  | "Split Screen"
-  | "Side by Side"
-  | "Bottom Banner"
-  | "Full Screen"
-  | "Off";
-
-export interface KioskConfig {
-  headline: string;
-  showLogo: boolean;
-  enableWalkIn: boolean;
-  enableAppointment: boolean;
-  footerNote: string;
-  languages: string[];
-  adsScreenText: string;
-  adsLayoutMode: KioskAdsLayoutMode;
-}
-
 export interface TvDevice {
   id: string;
   name: string;
@@ -95,21 +75,125 @@ export interface TvDevice {
   enabled: boolean;
 }
 
-export interface TvConfig {
-  layoutMode: TvLayoutMode;
-  showRoomNumber: boolean;
-  showDoctorName: boolean;
-  showWaitEstimate: boolean;
-  tickerEnabled: boolean;
-  tickerText: string;
-  chimeEnabled: boolean;
-  voiceCalloutEnabled: boolean;
-  refreshSeconds: 5 | 10 | 15;
-}
-
 export interface RolePermission {
   id: string;
   capability: string;
   description: string;
   roles: Record<StaffRole, boolean>;
+}
+
+export type AdMediaType = "image" | "video";
+
+export type AdDisplayTarget = "all" | "kiosk" | "reception" | "doctor";
+
+export interface AdminKioskSettings {
+  kioskDisplayEnabled: boolean;
+  kioskOfflineMessage: string;
+  updatedAt: string;
+}
+
+export interface UpdateKioskConfigPayload {
+  kioskDisplayEnabled?: boolean;
+  kioskOfflineMessage?: string;
+}
+
+export interface AdminTvSettings {
+  tvDisplayEnabled: boolean;
+  receptionTvEnabled: boolean;
+  doctorTvEnabled: boolean;
+  tvOfflineMessage: string;
+  updatedAt: string;
+}
+
+export interface UpdateTvConfigPayload {
+  tvDisplayEnabled?: boolean;
+  receptionTvEnabled?: boolean;
+  doctorTvEnabled?: boolean;
+  tvOfflineMessage?: string;
+}
+
+export interface AdItem {
+  id: string;
+  title: string;
+  mediaType: AdMediaType;
+  cloudinaryPublicId: string;
+  cloudinaryUrl: string;
+  durationSec: number;
+  displayTarget: AdDisplayTarget;
+  adText: string | null;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UploadedAdMedia {
+  cloudinaryUrl: string;
+  cloudinaryPublicId: string;
+  mediaType: AdMediaType;
+}
+
+export interface CreateAdPayload {
+  title: string;
+  mediaType: AdMediaType;
+  cloudinaryPublicId: string;
+  cloudinaryUrl: string;
+  durationSec?: number;
+  displayTarget?: AdDisplayTarget;
+  adText?: string | null;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface UpdateAdPayload {
+  title?: string;
+  mediaType?: AdMediaType;
+  cloudinaryPublicId?: string;
+  cloudinaryUrl?: string;
+  durationSec?: number;
+  displayTarget?: AdDisplayTarget;
+  adText?: string | null;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface PublicKioskDisplayPayload {
+  displayEnabled: boolean;
+  offlineMessage: string;
+  ads: AdItem[];
+}
+
+export interface IssuePublicKioskTokenPayload {
+  patientName: string;
+  mobile?: string | null;
+  visitType?: VisitType;
+}
+
+export interface PublicReceptionTvRow {
+  id: string;
+  tokenNumber: string;
+  counter: string;
+  status: string;
+}
+
+export interface PublicDoctorTvRow {
+  id: string;
+  tokenNumber: string;
+  room: string;
+  doctor: string;
+  status: string;
+}
+
+export interface PublicReceptionTvDisplayPayload {
+  displayEnabled: boolean;
+  offlineMessage: string;
+  rows: PublicReceptionTvRow[];
+  ads: AdItem[];
+}
+
+export interface PublicDoctorTvDisplayPayload {
+  displayEnabled: boolean;
+  offlineMessage: string;
+  rows: PublicDoctorTvRow[];
+  ads: AdItem[];
 }

@@ -8,10 +8,12 @@ import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/errorMiddleware.js";
+import adminAdRoutes from "./routes/adminAdRoutes.js";
 import adminKioskRoutes from "./routes/adminKioskRoutes.js";
 import adminTvRoutes from "./routes/adminTvRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
+import displayRoutes from "./routes/displayRoutes.js";
 import doctorRoutes from "./routes/doctorRoutes.js";
 import receptionRoutes from "./routes/receptionRoutes.js";
 import roleRoutes from "./routes/roleRoutes.js";
@@ -57,6 +59,8 @@ app.use("/api/reception", receptionRoutes);
 app.use("/api/vitals", vitalsRoutes);
 app.use("/api/admin/kiosk", adminKioskRoutes);
 app.use("/api/admin/tv", adminTvRoutes);
+app.use("/api/admin/ads", adminAdRoutes);
+app.use("/api/display", displayRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

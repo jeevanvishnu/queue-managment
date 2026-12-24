@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 import { ClinicProvider } from "@/components/ClinicProvider";
 import { StoreProvider } from "@/lib/store/StoreProvider";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-[#F7F7F8] text-[#141418]" suppressHydrationWarning>
         <StoreProvider>
           <ClinicProvider>{children}</ClinicProvider>
+          <Toaster position="top-right" richColors closeButton />
         </StoreProvider>
       </body>
     </html>

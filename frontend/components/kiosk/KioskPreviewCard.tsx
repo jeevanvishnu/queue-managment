@@ -1,17 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { KioskConfig } from "@/lib/types";
-
-interface KioskPreviewCardProps {
-  config: KioskConfig;
-}
 
 const KIOSK_VIRTUAL_WIDTH = 1280;
 const KIOSK_VIRTUAL_HEIGHT = 720;
 
-export function KioskPreviewCard({ config }: KioskPreviewCardProps) {
-  void config;
+export function KioskPreviewCard() {
   const [reloadKey, setReloadKey] = useState(0);
   const [scale, setScale] = useState(0.36);
   const viewportRef = useRef<HTMLDivElement>(null);

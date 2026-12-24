@@ -39,14 +39,6 @@ export interface RolePermissionsEventPayload {
 export interface KioskConfigEventPayload {
   kioskDisplayEnabled: boolean;
   kioskOfflineMessage: string;
-  headline: string;
-  showLogo: boolean;
-  enableWalkIn: boolean;
-  enableAppointment: boolean;
-  footerNote: string;
-  languages: string[];
-  adsScreenText: string;
-  adsLayoutMode: string;
   updatedAt: string | Date;
 }
 
@@ -55,16 +47,12 @@ export interface TvConfigEventPayload {
   receptionTvEnabled: boolean;
   doctorTvEnabled: boolean;
   tvOfflineMessage: string;
-  layoutMode: string;
-  showRoomNumber: boolean;
-  showDoctorName: boolean;
-  showWaitEstimate: boolean;
-  tickerEnabled: boolean;
-  tickerText: string;
-  chimeEnabled: boolean;
-  voiceCalloutEnabled: boolean;
-  refreshSeconds: number;
   updatedAt: string | Date;
+}
+
+export interface AdsUpdatedEventPayload {
+  action: "created" | "updated" | "status_changed" | "deleted";
+  adId: string;
 }
 
 export interface WebSocketEventPayloads {
@@ -80,6 +68,7 @@ export interface WebSocketEventPayloads {
   "role_permissions:updated": RolePermissionsEventPayload;
   "kiosk:config_updated": KioskConfigEventPayload;
   "tv:config_updated": TvConfigEventPayload;
+  "ads:updated": AdsUpdatedEventPayload;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;

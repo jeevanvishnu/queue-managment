@@ -1,11 +1,9 @@
 import {
   DoctorProfile,
-  KioskConfig,
   KioskDevice,
   RolePermission,
   StaffUser,
   TokenItem,
-  TvConfig,
   TvDevice,
 } from "./types";
 
@@ -376,17 +374,6 @@ export const INITIAL_KIOSKS: KioskDevice[] = [
   },
 ];
 
-export const INITIAL_KIOSK_CONFIG: KioskConfig = {
-  headline: "Welcome to Starcare Medical Centre",
-  showLogo: true,
-  enableWalkIn: true,
-  enableAppointment: true,
-  footerNote: "Please remain seated in the waiting lounge until your token is called.",
-  languages: ["English", "Arabic"],
-  adsScreenText: "Seasonal Flu Vaccination Available — Ask Reception for Details.",
-  adsLayoutMode: "Split Screen",
-};
-
 export const INITIAL_TV_DEVICES: TvDevice[] = [
   {
     id: "tv-1",
@@ -396,15 +383,3 @@ export const INITIAL_TV_DEVICES: TvDevice[] = [
     enabled: true,
   },
 ];
-
-export const INITIAL_TV_CONFIG: TvConfig = {
-  layoutMode: "Split View",
-  showRoomNumber: true,
-  showDoctorName: true,
-  showWaitEstimate: true,
-  tickerEnabled: true,
-  tickerText: "Please keep your token number ready. Appointments are prioritized within their scheduled slot.",
-  chimeEnabled: true,
-  voiceCalloutEnabled: true,
-  refreshSeconds: 10,
-};

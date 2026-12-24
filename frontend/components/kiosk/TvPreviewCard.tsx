@@ -1,19 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { TvConfig } from "@/lib/types";
-
-interface TvPreviewCardProps {
-  config: TvConfig;
-}
 
 type TvScreenMode = "reception" | "doctor";
 
 const TV_VIRTUAL_WIDTH = 1280;
 const TV_VIRTUAL_HEIGHT = 720;
 
-export function TvPreviewCard({ config }: TvPreviewCardProps) {
-  void config;
+export function TvPreviewCard() {
   const [activeScreen, setActiveScreen] = useState<TvScreenMode>("reception");
   const [reloadKey, setReloadKey] = useState(0);
   const [scale, setScale] = useState(0.36);

@@ -1,0 +1,79 @@
+import { Router } from "express";
+import {
+  getDoctorTvDisplay,
+  getKioskDisplay,
+  getReceptionTvDisplay,
+  postKioskToken,
+} from "../controllers/displayController.js";
+
+const router = Router();
+
+/**
+ * @openapi
+ * /api/display/kiosk:
+ *   get:
+ *     summary: Get public Self-Service Kiosk status, config, and active ads
+ *     tags: [Public Display]
+ *     responses:
+ *       200:
+ *         description: Public kiosk payload (always 200 even when displayEnabled is false)
+ */
+router.get("/kiosk", getKioskDisplay);
+
+/**
+ * @openapi
+ * /api/display/kiosk/tokens:
+ *   post:
+ *     summary: Issue a self-service reception token from the public kiosk
+ *     tags: [Public Display]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [patientName]
+ *             properties:
+ *               patientName:
+ *                 type: string
+ *               mobile:
+ *                 type: string
+ *                 nullable: true
+ *               visitType:
+ *                 type: string
+ *                 enum: [Walk-in, Appointment]
+ *     responses:
+ *       201:
+ *         description: Issued reception token
+ *       400:
+ *         description: Validation error or outside UAE working hours
+ *       403:
+ *         description: Kiosk display or selected visit type is currently disabled
+ */
+router.post("/kiosk/tokens", postKioskToken);
+
+/**
+ * @openapi
+ * /api/display/tv/reception:
+ *   get:
+ *     summary: Get public Reception TV waiting-room display status, queue rows, and active ads
+ *     tags: [Public Display]
+ *     responses:
+ *       200:
+ *         description: Public Reception TV payload (always 200 even when displayEnabled is false)
+ */
+router.get("/tv/reception", getReceptionTvDisplay);
+
+/**
+ * @openapi
+ * /api/display/tv/doctor:
+ *   get:
+ *     summary: Get public Doctor TV waiting-room display status, queue rows, and active ads
+ *     tags: [Public Display]
+ *     responses:
+ *       200:
+ *         description: Public Doctor TV payload (always 200 even when displayEnabled is false)
+ */
+router.get("/tv/doctor", getDoctorTvDisplay);
+
+export default router;

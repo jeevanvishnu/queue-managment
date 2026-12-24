@@ -3,18 +3,15 @@
 import React, { createContext, useContext, useState } from "react";
 import {
   INITIAL_DOCTORS,
-  INITIAL_KIOSK_CONFIG,
   INITIAL_KIOSKS,
   INITIAL_PERMISSIONS,
   INITIAL_TOKENS,
-  INITIAL_TV_CONFIG,
   INITIAL_TV_DEVICES,
   INITIAL_USERS,
 } from "@/lib/mockData";
 import {
   DoctorProfile,
   formatDoctorName,
-  KioskConfig,
   KioskDevice,
   RolePermission,
   StaffRole,
@@ -22,7 +19,6 @@ import {
   TokenItem,
   TokenStage,
   TokenStatus,
-  TvConfig,
   TvDevice,
   VisitType,
 } from "@/lib/types";
@@ -46,9 +42,7 @@ interface ClinicContextValue {
   doctors: DoctorProfile[];
   permissions: RolePermission[];
   kiosks: KioskDevice[];
-  kioskConfig: KioskConfig;
   tvDevices: TvDevice[];
-  tvConfig: TvConfig;
   issuePatientToken: (input: IssueTokenInput) => TokenItem;
   createVitalToken: (input: CreateVitalTokenInput) => TokenItem;
   callToken: (tokenId: string) => void;
@@ -67,9 +61,7 @@ interface ClinicContextValue {
   updateDoctor: (id: string, patch: Partial<DoctorProfile>) => void;
   deleteDoctor: (id: string) => { ok: boolean; reason?: string };
   toggleKioskDevice: (id: string) => void;
-  updateKioskConfig: (patch: Partial<KioskConfig>) => void;
   toggleTvDevice: (id: string) => void;
-  updateTvConfig: (patch: Partial<TvConfig>) => void;
 }
 
 const ClinicContext = createContext<ClinicContextValue | null>(null);
@@ -80,9 +72,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
   const [doctors, setDoctors] = useState<DoctorProfile[]>(INITIAL_DOCTORS);
   const [permissions, setPermissions] = useState<RolePermission[]>(INITIAL_PERMISSIONS);
   const [kiosks, setKiosks] = useState<KioskDevice[]>(INITIAL_KIOSKS);
-  const [kioskConfig, setKioskConfig] = useState<KioskConfig>(INITIAL_KIOSK_CONFIG);
   const [tvDevices, setTvDevices] = useState<TvDevice[]>(INITIAL_TV_DEVICES);
-  const [tvConfig, setTvConfig] = useState<TvConfig>(INITIAL_TV_CONFIG);
 
   function issuePatientToken(input: IssueTokenInput): TokenItem {
     const prefix = input.visitType === "Walk-in" ? "W" : "A";
@@ -340,20 +330,12 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  function updateKioskConfig(patch: Partial<KioskConfig>) {
-    setKioskConfig((prev) => ({ ...prev, ...patch }));
-  }
-
   function toggleTvDevice(id: string) {
     setTvDevices((prev) =>
       prev.map((device) =>
         device.id === id ? { ...device, enabled: !device.enabled } : device
       )
     );
-  }
-
-  function updateTvConfig(patch: Partial<TvConfig>) {
-    setTvConfig((prev) => ({ ...prev, ...patch }));
   }
 
   return (
@@ -364,9 +346,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
         doctors,
         permissions,
         kiosks,
-        kioskConfig,
         tvDevices,
-        tvConfig,
         issuePatientToken,
         createVitalToken,
         callToken,
@@ -385,9 +365,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
         updateDoctor,
         deleteDoctor,
         toggleKioskDevice,
-        updateKioskConfig,
         toggleTvDevice,
-        updateTvConfig,
       }}
     >
       {children}

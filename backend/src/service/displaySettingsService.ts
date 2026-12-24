@@ -1,9 +1,5 @@
 import { broadcastEvent } from "../config/websocket.js";
-import type {
-  AdsLayoutMode,
-  DisplaySettings,
-  TvLayoutMode,
-} from "../models/displaySettingsModel.js";
+import type { DisplaySettings } from "../models/displaySettingsModel.js";
 import {
   getOrCreateDisplaySettings,
   updateDisplaySettings,
@@ -12,14 +8,6 @@ import {
 export interface KioskSettingsDto {
   kioskDisplayEnabled: boolean;
   kioskOfflineMessage: string;
-  headline: string;
-  showLogo: boolean;
-  enableWalkIn: boolean;
-  enableAppointment: boolean;
-  footerNote: string;
-  languages: string[];
-  adsScreenText: string;
-  adsLayoutMode: AdsLayoutMode;
   updatedAt: Date;
 }
 
@@ -28,15 +16,6 @@ export interface TvSettingsDto {
   receptionTvEnabled: boolean;
   doctorTvEnabled: boolean;
   tvOfflineMessage: string;
-  layoutMode: TvLayoutMode;
-  showRoomNumber: boolean;
-  showDoctorName: boolean;
-  showWaitEstimate: boolean;
-  tickerEnabled: boolean;
-  tickerText: string;
-  chimeEnabled: boolean;
-  voiceCalloutEnabled: boolean;
-  refreshSeconds: number;
   updatedAt: Date;
 }
 
@@ -50,14 +29,6 @@ function mapKioskSettings(row: DisplaySettings): KioskSettingsDto {
   return {
     kioskDisplayEnabled: row.kioskDisplayEnabled,
     kioskOfflineMessage: row.kioskOfflineMessage,
-    headline: row.headline,
-    showLogo: row.showLogo,
-    enableWalkIn: row.enableWalkIn,
-    enableAppointment: row.enableAppointment,
-    footerNote: row.footerNote,
-    languages: row.languages,
-    adsScreenText: row.adsScreenText,
-    adsLayoutMode: row.adsLayoutMode,
     updatedAt: row.updatedAt,
   };
 }
@@ -68,15 +39,6 @@ function mapTvSettings(row: DisplaySettings): TvSettingsDto {
     receptionTvEnabled: row.receptionTvEnabled,
     doctorTvEnabled: row.doctorTvEnabled,
     tvOfflineMessage: row.tvOfflineMessage,
-    layoutMode: row.layoutMode,
-    showRoomNumber: row.showRoomNumber,
-    showDoctorName: row.showDoctorName,
-    showWaitEstimate: row.showWaitEstimate,
-    tickerEnabled: row.tickerEnabled,
-    tickerText: row.tickerText,
-    chimeEnabled: row.chimeEnabled,
-    voiceCalloutEnabled: row.voiceCalloutEnabled,
-    refreshSeconds: row.refreshSeconds,
     updatedAt: row.updatedAt,
   };
 }

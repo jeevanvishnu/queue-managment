@@ -10,6 +10,9 @@ export interface RealtimeState {
   tokenVersion: number;
   doctorVersion: number;
   permissionsVersion: number;
+  kioskConfigVersion: number;
+  tvConfigVersion: number;
+  adsVersion: number;
 }
 
 const initialState: RealtimeState = {
@@ -18,6 +21,9 @@ const initialState: RealtimeState = {
   tokenVersion: 0,
   doctorVersion: 0,
   permissionsVersion: 0,
+  kioskConfigVersion: 0,
+  tvConfigVersion: 0,
+  adsVersion: 0,
 };
 
 const realtimeSlice = createSlice({
@@ -35,6 +41,12 @@ const realtimeSlice = createSlice({
         state.doctorVersion += 1;
       } else if (event === "role_permissions:updated") {
         state.permissionsVersion += 1;
+      } else if (event === "kiosk:config_updated") {
+        state.kioskConfigVersion += 1;
+      } else if (event === "tv:config_updated") {
+        state.tvConfigVersion += 1;
+      } else if (event === "ads:updated") {
+        state.adsVersion += 1;
       }
     },
     resetRealtimeState() {

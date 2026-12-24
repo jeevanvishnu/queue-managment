@@ -277,10 +277,67 @@ export function apiPatch<T, TBody = unknown>(
 }
 
 /**
+ * Sends a typed PUT request with credentials included.
+ */
+export function apiPut<T, TBody = unknown>(
+  path: string,
+  body?: TBody,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  return requestJson<T>("PUT", path, body, options);
+}
+
+/**
  * Sends a typed DELETE request with credentials included.
  */
 export function apiDelete<T>(path: string, options?: ApiRequestOptions): Promise<T> {
   return requestJson<T>("DELETE", path, undefined, options);
+}
+
+/**
+ * Uploads a binary File (image/* or video/*) directly to the backend with credentials included.
+ */
+export async function apiUploadBinary<T>(
+  path: string,
+  file: File,
+  options?: ApiRequestOptions,
+): Promise<T> {
+  const headers = new Headers(options?.headers);
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/json");
+  }
+  if (file.type && !headers.has("Content-Type")) {
+    headers.set("Content-Type", file.type);
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(buildRequestUrl(path, options?.params), {
+      method: "POST",
+      headers,
+      body: file,
+      credentials: "include",
+      signal: options?.signal,
+      cache: options?.cache,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "Network request failed.";
+    throw new ApiError(0, "NETWORK_ERROR", message);
+  }
+
+  if (!response.ok) {
+    return handleApiError(response);
+  }
+
+  const payload = await readJsonSafely(response);
+  if (isRecord(payload) && payload.success === true && "data" in payload) {
+    return payload.data as T;
+  }
+
+  return payload as T;
 }
 
 /**

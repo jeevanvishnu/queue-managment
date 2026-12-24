@@ -12,22 +12,6 @@ const updateKioskConfigBodySchema = z
   .object({
     kioskDisplayEnabled: z.boolean().optional(),
     kioskOfflineMessage: z.string().trim().min(1).max(1000).optional(),
-    headline: z.string().trim().min(1).max(255).optional(),
-    showLogo: z.boolean().optional(),
-    enableWalkIn: z.boolean().optional(),
-    enableAppointment: z.boolean().optional(),
-    footerNote: z.string().trim().max(500).optional(),
-    languages: z.array(z.string().trim().min(1).max(20)).min(1).optional(),
-    adsScreenText: z.string().trim().max(1000).optional(),
-    adsLayoutMode: z
-      .enum([
-        "Split Screen",
-        "Side by Side",
-        "Bottom Banner",
-        "Full Screen",
-        "Off",
-      ])
-      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one kiosk configuration field must be provided",
@@ -39,19 +23,6 @@ const updateTvConfigBodySchema = z
     receptionTvEnabled: z.boolean().optional(),
     doctorTvEnabled: z.boolean().optional(),
     tvOfflineMessage: z.string().trim().min(1).max(1000).optional(),
-    layoutMode: z
-      .enum(["Split View", "Stage-wise Board", "Doctor-wise Grid"])
-      .optional(),
-    showRoomNumber: z.boolean().optional(),
-    showDoctorName: z.boolean().optional(),
-    showWaitEstimate: z.boolean().optional(),
-    tickerEnabled: z.boolean().optional(),
-    tickerText: z.string().trim().max(1000).optional(),
-    chimeEnabled: z.boolean().optional(),
-    voiceCalloutEnabled: z.boolean().optional(),
-    refreshSeconds: z
-      .union([z.literal(5), z.literal(10), z.literal(15)])
-      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one TV configuration field must be provided",

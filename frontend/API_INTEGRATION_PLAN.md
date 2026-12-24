@@ -39,6 +39,20 @@ All `/api/*` JSON responses wrap data as `{ success: true, data }` (except `POST
 | `PATCH` | `/api/tokens/:id/transfer` | `{ doctorId, vitals? }` | Token moved to `Consultation` | `/vitals` |
 | `PATCH` | `/api/tokens/:id/complete` | `{ consultationNotes? }` | `Completed` token | `/doctor` |
 | `DELETE` | `/api/tokens/:id` | — | Deleted token | `/reception` |
+| `GET` | `/api/admin/kiosk` | — | Kiosk display settings | `/admin/kiosk` |
+| `PUT` | `/api/admin/kiosk/config` | `{ kioskDisplayEnabled?, kioskOfflineMessage? }` | Updated kiosk settings (`kiosk:config_updated` WS) | `/admin/kiosk` |
+| `GET` | `/api/admin/tv` | — | TV waiting-room display settings | `/admin/kiosk` |
+| `PUT` | `/api/admin/tv/config` | `{ tvDisplayEnabled?, receptionTvEnabled?, doctorTvEnabled?, tvOfflineMessage?, layoutMode?, showRoomNumber?, showDoctorName?, showWaitEstimate?, tickerEnabled?, tickerText?, chimeEnabled?, voiceCalloutEnabled?, refreshSeconds? }` | Updated TV settings (`tv:config_updated` WS) | `/admin/kiosk` |
+| `GET` | `/api/admin/ads` | `?displayTarget&active` | List of advertisements | `/admin/kiosk` |
+| `POST` | `/api/admin/ads/upload` | Raw `image/*` \| `video/*` or `{ dataUrl?, base64?, mimeType? }` | `{ cloudinaryUrl, cloudinaryPublicId, mediaType }` | `/admin/kiosk` |
+| `POST` | `/api/admin/ads` | `{ title, mediaType, cloudinaryPublicId, cloudinaryUrl, durationSec?, displayTarget?, adText?, active?, sortOrder? }` | Created advertisement (`ads:updated` WS) | `/admin/kiosk` |
+| `PATCH` | `/api/admin/ads/:id` | Partial ad fields (`sortOrder`, etc.) | Updated advertisement (`ads:updated` WS) | `/admin/kiosk` |
+| `PATCH` | `/api/admin/ads/:id/status` | `{ active? }` | Updated ad status (`ads:updated` WS) | `/admin/kiosk` |
+| `DELETE` | `/api/admin/ads/:id` | — | Deleted ad + Cloudinary cleanup (`ads:updated` WS) | `/admin/kiosk` |
+| `GET` | `/api/display/kiosk` | — | `{ displayEnabled, offlineMessage, config, ads }` (always `200`) | `/` |
+| `POST` | `/api/display/kiosk/tokens` | `{ patientName, mobile?, visitType? }` | Created `Reception` token (`403` if kiosk/visitType disabled) | `/` |
+| `GET` | `/api/display/tv/reception` | — | `{ displayEnabled, offlineMessage, config, rows, ads }` (always `200`) | `/reception-token` |
+| `GET` | `/api/display/tv/doctor` | — | `{ displayEnabled, offlineMessage, config, rows, ads }` (always `200`) | `/doctor-token` |
 
 ## 2. Frontend Slices (Build Order)
 
@@ -46,7 +60,7 @@ Per `frontend/AGENTS.md`, all async API calls must go through Redux + Redux Thun
 
 1. **API Client & Redux Store Foundation**: Install `@reduxjs/toolkit` and `react-redux`; extend `frontend/lib/apiClient.ts` (query builder, 401 handling, typed helpers); configure `store.ts` with typed hooks to replace `ClinicProvider` mock state.
 2. **Auth Slice & Session Guard (`/login` + Shells)**: Implement `authSlice` (`login`, `logout`, `fetchAuthMe` thunks); wire `/login` to `POST /api/auth/login`; hydrate session via `GET /api/auth/me`; wire logout in `AdminShell` and `StaffShell`; enforce role-based route protection.
-3. **WebSocket Real-Time Client**: Connect to backend WS server and dispatch Redux updates/refetches on `token:*`, `doctor:status_changed`, and `role_permissions:updated` events.
+3. **WebSocket Real-Time Client**: Connect to backend WS server and dispatch Redux updates/refetches on `token:*`, `doctor:status_changed`, `role_permissions:updated`, `kiosk:config_updated`, `tv:config_updated`, and `ads:updated` events.
 4. **Admin Operations Dashboard (`/admin`)**: Implement `dashboardSlice` (`fetchSummary`, `fetchTokens`, `fetchBottlenecks`, `createToken`, `updateTokenStage`) for KPIs, stage snapshot, bottlenecks, and live tokens.
 5. **Roles & Permissions (`/admin/roles`)**: Implement `rolesSlice` (`fetchRoleSummary`, `fetchPermissions`, `togglePermission`) with locked `Admin` row.
 6. **Staff & Users (`/admin/users`)**: Implement `usersSlice` (`fetchUsers`, `createUser`, `updateUser`, `toggleUserStatus`) for filters, `StaffModal`, and status toggles.
@@ -54,6 +68,9 @@ Per `frontend/AGENTS.md`, all async API calls must go through Redux + Redux Thun
 8. **Receptionist Console (`/reception`)**: Implement `receptionSlice` (`fetchReceptionSummary`, `fetchReceptionQueue`, `createToken`, `createReceptionToken`, `createVitalToken`, `callToken`, `recallToken`, `holdToken`, `deleteToken`).
 9. **Vital Signs Station (`/vitals`)**: Implement `vitalsSlice` (`fetchVitalsSummary`, `fetchVitalsQueue`, `callToken`, `recallToken`, `holdToken`, `transferToken`).
 10. **Doctor Consultation Console (`/doctor`)**: Implement `doctorConsoleSlice` (`fetchDoctorConsole`, `callToken`, `recallToken`, `completeToken`).
+11. **Admin Kiosk, TV & Ads Management (`/admin/kiosk`)**: Implement `kioskAdminSlice` (`fetchKioskConfig`, `updateKioskConfig`, `fetchTvConfig`, `updateTvConfig`, `fetchAds`, `uploadAdMedia`, `createAd`, `updateAd`, `toggleAdStatus`, `deleteAd`) wired to `/api/admin/kiosk/*`, `/api/admin/tv/*`, and `/api/admin/ads/*`.
+12. **Public Self-Service Kiosk (`/`)**: Implement `kioskDisplaySlice` (`fetchKioskDisplay`, `issueKioskToken`) wired to `GET /api/display/kiosk` and `POST /api/display/kiosk/tokens`, rendering `offlineMessage` when `displayEnabled === false` and refreshing on `kiosk:config_updated` / `ads:updated` WS events.
+13. **Public TV Waiting-Room Displays (`/reception-token`, `/doctor-token`)**: Implement `tvDisplaySlice` (`fetchReceptionTvDisplay`, `fetchDoctorTvDisplay`) wired to `GET /api/display/tv/reception` and `GET /api/display/tv/doctor`, rendering `offlineMessage` when `displayEnabled === false` and refreshing on `tv:config_updated`, `ads:updated`, and `token:*` WS events.
 
 ## 3. CORS & Cookie Notes
 
@@ -67,6 +84,6 @@ Per `frontend/AGENTS.md`, all async API calls must go through Redux + Redux Thun
 - **`role_permissions` middleware unused**: `spec.md` §3.1 states routes check `role_permissions`; `requirePermission()` exists in `authMiddleware.ts` but is never mounted. `/api/tokens/*` only checks `authenticate` (no role check), while other routes use `requireRole(...)` only.
 - **`GET /api/doctors` is `Admin`-only**: `/reception` (`POST /api/tokens`, `POST /api/tokens/vital`) and `/vitals` (`PATCH /api/tokens/:id/transfer`) need doctor lists/IDs, but `GET /api/doctors` returns `403` for `Receptionist` and `Vitals Nurse`.
 - **Missing `doctorId` on `/api/auth/me`**: `/doctor` requires `doctors.id` for `GET /api/doctors/:id/console`, but `GET /api/auth/me` only returns the `users` record without resolving the linked doctor ID.
-- **Patient Portal (`/`)**: `frontend/app/page.tsx` implements a public OTP + token issuance flow, but backend has no public/OTP endpoints (`POST /api/tokens` requires staff `authenticate`).
-- **Kiosk & TV (`/admin/kiosk`)**: Deferred in `spec.md` §6; `frontend/app/admin/kiosk/page.tsx` exists with mock data and no backend endpoints.
+- **Public Self-Service Kiosk (`/`)**: Backend now provides `GET /api/display/kiosk` and `POST /api/display/kiosk/tokens` (public self-service flow without OTP); `frontend/app/page.tsx` still needs to be migrated from mock/OTP state to the live display & token endpoints (including `displayEnabled === false` offline state).
+- **Admin Kiosk, TV & Ads (`/admin/kiosk`) & Public TV Screens (`/reception-token`, `/doctor-token`)**: Backend endpoints (`/api/admin/kiosk/*`, `/api/admin/tv/*`, `/api/admin/ads/*`, `/api/display/tv/*`) and WS events (`kiosk:config_updated`, `tv:config_updated`, `ads:updated`) are now implemented; frontend pages still use mock data and need Redux integration.
 - **`GET /health`**: Implemented in `backend/src/app.ts` though omitted from `spec.md`.

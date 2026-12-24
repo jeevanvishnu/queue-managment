@@ -46,26 +46,6 @@ router.get("/", getTvConfig);
  *                 type: boolean
  *               tvOfflineMessage:
  *                 type: string
- *               layoutMode:
- *                 type: string
- *                 enum: [Split View, Stage-wise Board, Doctor-wise Grid]
- *               showRoomNumber:
- *                 type: boolean
- *               showDoctorName:
- *                 type: boolean
- *               showWaitEstimate:
- *                 type: boolean
- *               tickerEnabled:
- *                 type: boolean
- *               tickerText:
- *                 type: string
- *               chimeEnabled:
- *                 type: boolean
- *               voiceCalloutEnabled:
- *                 type: boolean
- *               refreshSeconds:
- *                 type: integer
- *                 enum: [5, 10, 15]
  *     responses:
  *       200:
  *         description: Updated TV Waiting-Room Display configuration

@@ -42,25 +42,6 @@ router.get("/", getKioskConfig);
  *                 type: boolean
  *               kioskOfflineMessage:
  *                 type: string
- *               headline:
- *                 type: string
- *               showLogo:
- *                 type: boolean
- *               enableWalkIn:
- *                 type: boolean
- *               enableAppointment:
- *                 type: boolean
- *               footerNote:
- *                 type: string
- *               languages:
- *                 type: array
- *                 items:
- *                   type: string
- *               adsScreenText:
- *                 type: string
- *               adsLayoutMode:
- *                 type: string
- *                 enum: [Split Screen, Side by Side, Bottom Banner, Full Screen, Off]
  *     responses:
  *       200:
  *         description: Updated Self-Service Kiosk configuration

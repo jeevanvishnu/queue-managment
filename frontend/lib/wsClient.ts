@@ -38,6 +38,9 @@ export interface WebSocketEventPayloads {
   "token:completed": TokenEventPayload;
   "doctor:status_changed": DoctorStatusEventPayload;
   "role_permissions:updated": RolePermissionsEventPayload;
+  "kiosk:config_updated": Record<string, unknown>;
+  "tv:config_updated": Record<string, unknown>;
+  "ads:updated": Record<string, unknown>;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;
@@ -72,6 +75,9 @@ const VALID_EVENT_NAMES = new Set<string>([
   "token:completed",
   "doctor:status_changed",
   "role_permissions:updated",
+  "kiosk:config_updated",
+  "tv:config_updated",
+  "ads:updated",
 ]);
 
 const BASE_RECONNECT_MS = 1000;
