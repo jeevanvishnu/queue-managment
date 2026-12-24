@@ -1,3 +1,4 @@
+import { getUaeOperationalDayBounds } from "../config/uaeTime.js";
 import type { Token, TokenStage } from "../models/tokenModel.js";
 import {
   findActivePendingTokens,
@@ -6,6 +7,7 @@ import {
   type DashboardTokenFilters,
 } from "../repositories/dashboardRepository.js";
 import { findDoctors } from "../repositories/doctorRepository.js";
+import { formatDoctorFullName } from "./doctorService.js";
 
 const STATION_CAPACITY = 10;
 const DOCTOR_CAPACITY = 6;
@@ -66,14 +68,12 @@ function computeSlaStatus(avgWaitMinutes: number): SlaStatus {
  */
 export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
   const now = new Date();
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
+  const { startOfDay: startOfToday, endOfDay: startOfTomorrow } =
+    getUaeOperationalDayBounds(now);
 
-  const startOfTomorrow = new Date(startOfToday);
-  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
-
-  const startOfYesterday = new Date(startOfToday);
-  startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+  const startOfYesterday = new Date(
+    startOfToday.getTime() - 24 * 60 * 60 * 1000,
+  );
 
   const [todayTokens, yesterdayTokens, pendingTokens] = await Promise.all([
     findTokensIssuedInRange(startOfToday, startOfTomorrow),
@@ -239,7 +239,7 @@ export async function getDashboardBottlenecks(): Promise<BottleneckRow[]> {
     ),
     ...allDoctors.map((doctor) =>
       buildBottleneckRow(
-        doctor.name,
+        formatDoctorFullName(doctor),
         "Consultation",
         doctor.id,
         consultationTokens.filter((t) => t.doctorId === doctor.id),

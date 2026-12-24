@@ -1,9 +1,8 @@
 import {
-  jsonb,
   pgEnum,
   pgTable,
-  text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -26,34 +25,34 @@ export const tokenStatusEnum = pgEnum("token_status", [
   "Completed",
 ]);
 
-export interface TokenVitals {
-  bp: string;
-  temp: string;
-  hr: string;
-  spo2: string;
-  weight?: string;
-}
-
-export const tokens = pgTable("tokens", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  tokenNumber: varchar("token_number", { length: 50 }).notNull(),
-  patientName: varchar("patient_name", { length: 255 }).notNull(),
-  patientMeta: varchar("patient_meta", { length: 255 }).notNull(),
-  visitType: visitTypeEnum("visit_type").notNull(),
-  stage: tokenStageEnum("stage").notNull().default("Reception"),
-  status: tokenStatusEnum("status").notNull().default("Waiting"),
-  assignedTo: varchar("assigned_to", { length: 255 }).notNull(),
-  doctorId: uuid("doctor_id").references(() => doctors.id, {
-    onDelete: "set null",
-  }),
-  vitals: jsonb("vitals").$type<TokenVitals>(),
-  consultationNotes: text("consultation_notes"),
-  slotDate: varchar("slot_date", { length: 50 }),
-  slotTime: varchar("slot_time", { length: 50 }),
-  issuedAt: timestamp("issued_at").notNull().defaultNow(),
-  stageUpdatedAt: timestamp("stage_updated_at").notNull().defaultNow(),
-  completedAt: timestamp("completed_at"),
-});
+export const tokens = pgTable(
+  "tokens",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    tokenNumber: varchar("token_number", { length: 50 }).notNull(),
+    tokenDate: varchar("token_date", { length: 10 }).notNull(),
+    patientName: varchar("patient_name", { length: 255 }).notNull(),
+    patientMeta: varchar("patient_meta", { length: 255 }),
+    visitType: visitTypeEnum("visit_type").notNull(),
+    stage: tokenStageEnum("stage").notNull().default("Reception"),
+    status: tokenStatusEnum("status").notNull().default("Waiting"),
+    assignedTo: varchar("assigned_to", { length: 255 }).notNull(),
+    doctorId: uuid("doctor_id").references(() => doctors.id, {
+      onDelete: "set null",
+    }),
+    slotDate: varchar("slot_date", { length: 50 }),
+    slotTime: varchar("slot_time", { length: 50 }),
+    issuedAt: timestamp("issued_at").notNull().defaultNow(),
+    stageUpdatedAt: timestamp("stage_updated_at").notNull().defaultNow(),
+    completedAt: timestamp("completed_at"),
+  },
+  (table) => [
+    uniqueIndex("tokens_number_date_unique").on(
+      table.tokenNumber,
+      table.tokenDate,
+    ),
+  ],
+);
 
 export type Token = typeof tokens.$inferSelect;
 export type NewToken = typeof tokens.$inferInsert;

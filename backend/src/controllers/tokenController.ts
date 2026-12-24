@@ -68,14 +68,6 @@ const createVitalTokenBodySchema = z.object({
     .optional(),
 });
 
-const vitalsSchema = z.object({
-  bp: z.string().trim().min(1),
-  temp: z.string().trim().min(1),
-  hr: z.string().trim().min(1),
-  spo2: z.string().trim().min(1),
-  weight: z.string().trim().optional(),
-});
-
 const updateTokenStageBodySchema = z.object({
   stage: tokenStageSchema,
   status: tokenStatusSchema.optional(),
@@ -85,8 +77,6 @@ const updateTokenStageBodySchema = z.object({
     .uuid("Valid doctor UUID is required")
     .nullable()
     .optional(),
-  vitals: vitalsSchema.nullable().optional(),
-  consultationNotes: z.string().trim().nullable().optional(),
 });
 
 /**
@@ -281,7 +271,6 @@ export async function holdTokenHandler(
 
 const transferTokenBodySchema = z.object({
   doctorId: z.string().uuid("Valid doctor UUID is required"),
-  vitals: vitalsSchema.nullable().optional(),
 });
 
 /**
@@ -316,14 +305,8 @@ export async function transferTokenHandler(
   }
 }
 
-const completeTokenBodySchema = z
-  .object({
-    consultationNotes: z.string().trim().nullable().optional(),
-  })
-  .optional();
-
 /**
- * Completes a consultation token, saves optional consultation notes, and resets doctor status.
+ * Completes a consultation token and resets doctor status.
  */
 export async function completeTokenHandler(
   req: Request,
@@ -336,15 +319,7 @@ export async function completeTokenHandler(
       throw new AppError(400, "Validation failed", parsedParams.error.issues);
     }
 
-    const parsedBody = completeTokenBodySchema.safeParse(req.body);
-    if (!parsedBody.success) {
-      throw new AppError(400, "Validation failed", parsedBody.error.issues);
-    }
-
-    const updated = await completeToken(
-      parsedParams.data.id,
-      parsedBody.data ?? {},
-    );
+    const updated = await completeToken(parsedParams.data.id);
     res.status(200).json({
       success: true,
       data: updated,

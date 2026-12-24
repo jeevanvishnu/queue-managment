@@ -12,6 +12,7 @@
 9. Vital Signs Station (`lib/store/slices/vitalsSlice.ts`, `app/vitals/page.tsx`)
 10. Doctor Consultation Console (`lib/store/slices/doctorConsoleSlice.ts`, `app/doctor/page.tsx`)
 11. Reception Token Creation & Nullable `patientMeta` (`createReceptionToken` via `POST /api/tokens/reception` in `lib/store/slices/receptionSlice.ts` and `app/reception/page.tsx`, `TokenItem.patientMeta: string | null` in `lib/types.ts`)
+12. Doctor First & Last Name Split (`DoctorProfile.firstName` & `lastName` in `lib/types.ts`, `formatDoctorName` helper, `doctorsSlice.ts`, `DoctorModal.tsx`, `app/admin/doctors/page.tsx`, `app/doctor/page.tsx`, `app/reception/page.tsx`, `app/vitals/page.tsx`)
 
 ## Next
 1. Public Patient Portal (`app/page.tsx`) and Kiosk & TV Management (`app/admin/kiosk/page.tsx`) remain on mock state (no public/OTP endpoints in backend; Kiosk & TV deferred in `backend/spec.md` §6).

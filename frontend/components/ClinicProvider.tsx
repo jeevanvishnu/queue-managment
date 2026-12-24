@@ -13,6 +13,7 @@ import {
 } from "@/lib/mockData";
 import {
   DoctorProfile,
+  formatDoctorName,
   KioskConfig,
   KioskDevice,
   RolePermission,
@@ -24,7 +25,6 @@ import {
   TvConfig,
   TvDevice,
   VisitType,
-  VitalsRecord,
 } from "@/lib/types";
 
 interface IssueTokenInput {
@@ -56,8 +56,8 @@ interface ClinicContextValue {
   removeToken: (tokenId: string) => void;
   transferToDoctor: (tokenId: string, doctorId: string) => void;
   completeReception: (tokenId: string, doctorId: string) => void;
-  completeVitals: (tokenId: string, vitals: VitalsRecord, doctorId: string) => void;
-  completeConsultation: (tokenId: string, notes?: string) => void;
+  completeVitals: (tokenId: string, doctorId: string) => void;
+  completeConsultation: (tokenId: string) => void;
   updateTokenStage: (tokenId: string, stage: TokenStage, status?: TokenStatus) => void;
   addUser: (user: Omit<StaffUser, "id" | "lastLogin">) => void;
   updateUser: (id: string, patch: Partial<StaffUser>) => void;
@@ -148,7 +148,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
       patientMeta: input.mobile.trim() || "Reception",
       visitType: input.visitType,
       stage: "Vital Signs",
-      assignedTo: doc?.name ?? "Vitals Bay 1",
+      assignedTo: doc ? formatDoctorName(doc) : "Vitals Bay 1",
       doctorId: doc?.id ?? input.doctorId,
       waitMinutes: 0,
       status: "Waiting",
@@ -198,7 +198,7 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
               stage: "Consultation",
               status: "Waiting",
               doctorId: doc?.id ?? doctorId,
-              assignedTo: doc?.name ?? item.assignedTo,
+              assignedTo: doc ? formatDoctorName(doc) : item.assignedTo,
             }
           : item
       )
@@ -215,14 +215,14 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
               stage: "Vital Signs",
               status: "Waiting",
               doctorId: doc?.id ?? doctorId,
-              assignedTo: doc?.name ?? item.assignedTo,
+              assignedTo: doc ? formatDoctorName(doc) : item.assignedTo,
             }
           : item
       )
     );
   }
 
-  function completeVitals(tokenId: string, vitals: VitalsRecord, doctorId: string) {
+  function completeVitals(tokenId: string, doctorId: string) {
     const doc = doctors.find((d) => d.id === doctorId);
     setTokens((prev) =>
       prev.map((item) =>
@@ -231,16 +231,15 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
               ...item,
               stage: "Consultation",
               status: "Waiting",
-              vitals,
               doctorId: doc?.id ?? doctorId,
-              assignedTo: doc?.name ?? item.assignedTo,
+              assignedTo: doc ? formatDoctorName(doc) : item.assignedTo,
             }
           : item
       )
     );
   }
 
-  function completeConsultation(tokenId: string, notes?: string) {
+  function completeConsultation(tokenId: string) {
     setTokens((prev) =>
       prev.map((item) =>
         item.id === tokenId
@@ -248,7 +247,6 @@ export function ClinicProvider({ children }: { children: React.ReactNode }) {
               ...item,
               stage: "Completed",
               status: "Completed",
-              consultationNotes: notes?.trim() || undefined,
             }
           : item
       )

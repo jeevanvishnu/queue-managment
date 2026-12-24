@@ -26,7 +26,8 @@ const listDoctorsQuerySchema = z.object({
 });
 
 const createDoctorBodySchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
+  firstName: z.string().trim().min(1, "First name is required"),
+  lastName: z.string().trim().min(1, "Last name is required"),
   qualification: z.string().trim().min(1, "Qualification is required"),
   specialty: z.string().trim().min(1, "Specialty is required"),
   room: z.string().trim().min(1, "Room is required"),
@@ -41,7 +42,16 @@ const createDoctorBodySchema = z.object({
 
 const updateDoctorBodySchema = z
   .object({
-    name: z.string().trim().min(1, "Name cannot be empty").optional(),
+    firstName: z
+      .string()
+      .trim()
+      .min(1, "First name cannot be empty")
+      .optional(),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, "Last name cannot be empty")
+      .optional(),
     qualification: z
       .string()
       .trim()

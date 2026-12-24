@@ -30,7 +30,8 @@ export interface DoctorsFilterParams {
 }
 
 export interface CreateDoctorPayload {
-  name: string;
+  firstName: string;
+  lastName: string;
   qualification: string;
   specialty: string;
   room: string;
@@ -41,7 +42,8 @@ export interface CreateDoctorPayload {
 
 export interface UpdateDoctorPayload {
   id: string;
-  name?: string;
+  firstName?: string;
+  lastName?: string;
   qualification?: string;
   specialty?: string;
   room?: string;

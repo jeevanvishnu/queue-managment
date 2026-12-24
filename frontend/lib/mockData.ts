@@ -12,7 +12,8 @@ import {
 export const INITIAL_DOCTORS: DoctorProfile[] = [
   {
     id: "doc-1",
-    name: "Dr. Ahmed Al-Mansoor",
+    firstName: "Dr. Ahmed",
+    lastName: "Al-Mansoor",
     qualification: "MD, Internal Medicine",
     specialty: "General Medicine",
     room: "Room 201",
@@ -23,7 +24,8 @@ export const INITIAL_DOCTORS: DoctorProfile[] = [
   },
   {
     id: "doc-2",
-    name: "Dr. Priya Nair",
+    firstName: "Dr. Priya",
+    lastName: "Nair",
     qualification: "MD, Cardiology",
     specialty: "Cardiology",
     room: "Room 204",
@@ -34,7 +36,8 @@ export const INITIAL_DOCTORS: DoctorProfile[] = [
   },
   {
     id: "doc-3",
-    name: "Dr. Liam O'Connor",
+    firstName: "Dr. Liam",
+    lastName: "O'Connor",
     qualification: "MBBS, DCH",
     specialty: "Pediatrics",
     room: "Room 108",
@@ -44,7 +47,8 @@ export const INITIAL_DOCTORS: DoctorProfile[] = [
   },
   {
     id: "doc-4",
-    name: "Dr. Mei-Ling Chen",
+    firstName: "Dr. Mei-Ling",
+    lastName: "Chen",
     qualification: "MD, Dermatology",
     specialty: "Dermatology",
     room: "Room 302",

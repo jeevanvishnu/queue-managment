@@ -4,6 +4,11 @@ import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Doctor, DoctorStatus } from "../models/doctorModel.js";
 import type { UserRole, UserStatus } from "../models/userModel.js";
 import {
+  formatDoctorFullName,
+  generateUniqueDoctorTokenPrefix,
+  splitFullName,
+} from "./doctorService.js";
+import {
   createLinkedDoctor,
   createUser,
   findDoctorByLinkedUserId,
@@ -49,27 +54,44 @@ async function syncLinkedDoctor(user: SafeUser): Promise<Doctor | null> {
   const existingDoctor = await findDoctorByLinkedUserId(user.id);
   const targetStatus: DoctorStatus =
     user.status === "Disabled" ? "Offline" : "Available";
+  const { firstName, lastName } = splitFullName(user.name);
 
   if (!existingDoctor) {
+    const tokenPrefix = await generateUniqueDoctorTokenPrefix(user.name);
     return createLinkedDoctor({
-      name: user.name,
+      firstName,
+      lastName,
       qualification: "MD",
       specialty: "General Medicine",
       room: user.assignedStation,
       shiftHours: "09:00 – 17:00",
+      tokenPrefix,
       status: targetStatus,
       linkedUserId: user.id,
     });
   }
 
   const doctorUpdates: {
-    name: string;
+    firstName: string;
+    lastName: string;
     room: string;
+    tokenPrefix?: string;
     status?: DoctorStatus;
   } = {
-    name: user.name,
+    firstName,
+    lastName,
     room: user.assignedStation,
   };
+
+  if (
+    firstName !== existingDoctor.firstName ||
+    lastName !== existingDoctor.lastName
+  ) {
+    doctorUpdates.tokenPrefix = await generateUniqueDoctorTokenPrefix(
+      user.name,
+      existingDoctor.id,
+    );
+  }
 
   if (user.status === "Disabled") {
     doctorUpdates.status = "Offline";
@@ -164,7 +186,7 @@ export async function updateStaffUser(
   if (syncedDoctor && input.status !== undefined) {
     broadcastEvent("doctor:status_changed", {
       id: syncedDoctor.id,
-      name: syncedDoctor.name,
+      name: formatDoctorFullName(syncedDoctor),
       status: syncedDoctor.status,
       room: syncedDoctor.room,
     });
@@ -202,7 +224,7 @@ export async function updateStaffUserStatus(
       if (updatedDoctor) {
         broadcastEvent("doctor:status_changed", {
           id: updatedDoctor.id,
-          name: updatedDoctor.name,
+          name: formatDoctorFullName(updatedDoctor),
           status: updatedDoctor.status,
           room: updatedDoctor.room,
         });

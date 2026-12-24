@@ -52,7 +52,8 @@ export async function findDoctors(
   if (filters.search) {
     const pattern = `%${filters.search}%`;
     const searchCondition = or(
-      ilike(doctors.name, pattern),
+      ilike(doctors.firstName, pattern),
+      ilike(doctors.lastName, pattern),
       ilike(doctors.specialty, pattern),
       ilike(doctors.room, pattern),
     );
@@ -165,6 +166,21 @@ export async function findDoctorByLinkedUserId(
     .where(eq(doctors.linkedUserId, linkedUserId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/**
+ * Returns all existing doctor token prefixes, optionally excluding one doctor ID.
+ */
+export async function findAllDoctorTokenPrefixes(
+  excludeDoctorId?: string,
+): Promise<string[]> {
+  const db = getDatabase();
+  const rows = await db
+    .select({ tokenPrefix: doctors.tokenPrefix })
+    .from(doctors)
+    .where(excludeDoctorId ? ne(doctors.id, excludeDoctorId) : undefined);
+
+  return rows.map((row) => row.tokenPrefix);
 }
 
 /**

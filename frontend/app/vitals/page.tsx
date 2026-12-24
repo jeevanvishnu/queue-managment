@@ -17,7 +17,7 @@ import {
   recallVitalsToken,
   transferVitalsToken,
 } from "@/lib/store/slices/vitalsSlice";
-import type { TokenItem } from "@/lib/types";
+import { formatDoctorName, type TokenItem } from "@/lib/types";
 
 export default function VitalsPage() {
   const dispatch = useAppDispatch();
@@ -162,13 +162,13 @@ export default function VitalsPage() {
       ).unwrap();
       const doc = doctors.find((d) => d.id === transferDoctorId.trim());
       showNotice(
-        `Token ${updated.tokenNumber} transferred to ${doc?.name ?? "Doctor"}.`,
+        `Token ${updated.tokenNumber} transferred to ${doc ? formatDoctorName(doc) : "Doctor"}.`,
       );
       dispatch(
         addToast({
           variant: "success",
           title: "Transferred to Doctor",
-          message: `${updated.tokenNumber} forwarded to ${doc?.name ?? "Consultation"}.`,
+          message: `${updated.tokenNumber} forwarded to ${doc ? formatDoctorName(doc) : "Consultation"}.`,
         }),
       );
       setTransferToken(null);
@@ -460,7 +460,7 @@ export default function VitalsPage() {
                 <option value="">Select a doctor...</option>
                 {doctors.map((doc) => (
                   <option key={doc.id} value={doc.id}>
-                    {doc.name} — {doc.specialty} ({doc.room})
+                    {formatDoctorName(doc)} — {doc.specialty} ({doc.room})
                   </option>
                 ))}
               </select>

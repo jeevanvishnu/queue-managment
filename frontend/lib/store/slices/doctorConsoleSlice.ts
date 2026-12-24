@@ -27,7 +27,6 @@ interface ListDoctorsResponse {
 
 export interface CompleteDoctorTokenPayload {
   id: string;
-  consultationNotes?: string;
 }
 
 export interface DoctorConsoleState {
@@ -138,11 +137,11 @@ export const completeDoctorToken = createAsyncThunk<
   { rejectValue: string }
 >(
   "doctorConsole/completeDoctorToken",
-  async ({ id, consultationNotes }, { rejectWithValue }) => {
+  async ({ id }, { rejectWithValue }) => {
     try {
-      return await apiPatch<TokenItem, { consultationNotes?: string }>(
+      return await apiPatch<TokenItem, Record<string, never>>(
         `/api/tokens/${id}/complete`,
-        consultationNotes ? { consultationNotes } : {},
+        {},
       );
     } catch (error) {
       return rejectWithValue(

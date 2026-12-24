@@ -18,6 +18,7 @@
 15. Doctor Consultation Console (`GET /api/doctors/:id/console` FIFO queue & active patient, `call` -> `In Consultation` doctor status sync)
 16. Doctor Consultation Completion (`PATCH /api/tokens/:id/complete` with `consultationNotes`, doctor status `Available`, WebSocket broadcast & Swagger verification)
 17. Reception Token Creation & Nullable `patientMeta` (`tokens.patientMeta` nullable default `null`, `POST /api/tokens/reception` + WebSocket broadcast & Swagger docs)
+18. UAE Working Hours, Daily Reset & Unique Token Prefixes (`CR01`, doctor `JV01`/`JAV01` with collision expansion, `VT01`, 6:30 AM – 11:00 PM `Asia/Dubai` enforcement, 6:30 AM daily reset, and per-day `(tokenNumber, tokenDate)` uniqueness)
 
 ## In progress
 
@@ -43,5 +44,6 @@
 - Implemented Doctor Consultation Console (`GET /api/doctors/:id/console`, accessible to `Admin` and `Doctor`) returning KPIs (`myWaitingQueue`, `currentPatientToken`, `completedToday`), active `In Progress` patient token with `vitals`, and FIFO waiting queue (`stageUpdatedAt ASC, issuedAt ASC`) with `waitMinutes`, paired with `call` -> `In Consultation` doctor status sync.
 - Implemented Doctor Consultation Completion (`PATCH /api/tokens/:id/complete`) saving optional `consultationNotes`, setting `stage = 'Completed'`, `status = 'Completed'`, and `completedAt`, resetting the assigned doctor's status to `Available` (`doctor:status_changed`), and broadcasting `token:completed`, `token:stage_changed`, and `token:status_changed` over WebSocket.
 - Made `tokens.patientMeta` nullable (default `null`) in `src/models/tokenModel.ts` and added `POST /api/tokens/reception` (`Admin` / `Receptionist`, mandatory `patientName`, optional `comments` stored in `patientMeta`, `token:created` WebSocket broadcast, and Swagger docs). Also added `src/types/express.d.ts` to `"files"` in `tsconfig.json` for OneDrive `ReparsePoint` compatibility.
+- Added `src/config/uaeTime.ts` for `Asia/Dubai` working hours (`06:30`–`23:00`) validation and `06:30` daily operational day bounds (`tokenDate`), added unique `doctors.tokenPrefix` with first-name expansion on initials collisions (e.g. `JV` -> `JAV`), added `tokens.tokenDate` with a composite unique index `(tokenNumber, tokenDate)`, and updated token generation (`CR01`, `<DoctorPrefix>01`, `VT01`) to compute `max + 1` sequences with conflict retries.
 
 ## Known problems

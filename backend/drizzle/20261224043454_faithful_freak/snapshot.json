@@ -1,0 +1,103 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "6e7141ee-beba-46e6-a069-0b0813b4a133",
+  "prevIds": [
+    "7c79d35a-1f31-4481-a3eb-8e715acdde12"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doctors",
+        "first_name"
+      ],
+      "writes": [
+        "s|col|public.doctors.first_name",
+        "n|col|public.doctors.first_name",
+        "e|col|public.doctors.first_name"
+      ],
+      "reads": [
+        "n|tbl|public.doctors",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doctors",
+        "last_name"
+      ],
+      "writes": [
+        "s|col|public.doctors.last_name",
+        "n|col|public.doctors.last_name",
+        "e|col|public.doctors.last_name"
+      ],
+      "reads": [
+        "n|tbl|public.doctors",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doctors",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.doctors.name",
+        "n|col|public.doctors.name",
+        "e|col|public.doctors.name"
+      ],
+      "reads": [
+        "n|tbl|public.doctors",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doctors",
+        "name": "first_name",
+        "type": "varchar(120)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doctors",
+        "name": "last_name",
+        "type": "varchar(120)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"doctors\",\"name\"]"
+    }
+  ]
+}

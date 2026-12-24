@@ -26,7 +26,8 @@ export function DoctorModal({
   onClose,
   onSave,
 }: DoctorModalProps) {
-  const [name, setName] = useState(editingDoctor?.name ?? "");
+  const [firstName, setFirstName] = useState(editingDoctor?.firstName ?? "");
+  const [lastName, setLastName] = useState(editingDoctor?.lastName ?? "");
   const [qualification, setQualification] = useState(editingDoctor?.qualification ?? "MD");
   const [specialty, setSpecialty] = useState(editingDoctor?.specialty ?? "General Medicine");
   const [room, setRoom] = useState(editingDoctor?.room ?? "Room 205");
@@ -37,12 +38,13 @@ export function DoctorModal({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!name.trim() || !specialty.trim() || !room.trim()) {
-      setError("Doctor name, specialty, and room number are required.");
+    if (!firstName.trim() || !lastName.trim() || !specialty.trim() || !room.trim()) {
+      setError("First name, last name, specialty, and room number are required.");
       return;
     }
     onSave({
-      name: name.trim(),
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       qualification: qualification.trim() || "MD",
       specialty: specialty.trim(),
       room: room.trim(),
@@ -71,28 +73,41 @@ export function DoctorModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-              Doctor Full Name
+              First Name
             </label>
             <input
               type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Dr. Ahmed Al-Mansoor"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder="e.g., Ahmed"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
           <div>
             <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-              Qualification
+              Last Name
             </label>
             <input
               type="text"
-              value={qualification}
-              onChange={(e) => setQualification(e.target.value)}
-              placeholder="e.g., MD, Internal Medicine"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              placeholder="e.g., Al-Mansoor"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
+        </div>
+
+        <div>
+          <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+            Qualification
+          </label>
+          <input
+            type="text"
+            value={qualification}
+            onChange={(e) => setQualification(e.target.value)}
+            placeholder="e.g., MD, Internal Medicine"
+            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

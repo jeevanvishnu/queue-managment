@@ -15,7 +15,11 @@ import {
 } from "@/lib/store/slices/doctorsSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
 import { fetchUsers } from "@/lib/store/slices/usersSlice";
-import type { DoctorAvailability, DoctorProfile } from "@/lib/types";
+import {
+  formatDoctorName,
+  type DoctorAvailability,
+  type DoctorProfile,
+} from "@/lib/types";
 
 function getDoctorTone(status: DoctorAvailability): PillTone {
   switch (status) {
@@ -78,7 +82,8 @@ export default function DoctorsPage() {
         const updated = await dispatch(
           updateDoctor({
             id: editingDoctor.id,
-            name: payload.name,
+            firstName: payload.firstName,
+            lastName: payload.lastName,
             qualification: payload.qualification,
             specialty: payload.specialty,
             room: payload.room,
@@ -91,7 +96,7 @@ export default function DoctorsPage() {
           addToast({
             variant: "success",
             title: "Doctor updated",
-            message: `${updated.name} profile saved.`,
+            message: `${formatDoctorName(updated)} profile saved.`,
           }),
         );
         void dispatch(
@@ -115,7 +120,8 @@ export default function DoctorsPage() {
     try {
       const created = await dispatch(
         createDoctor({
-          name: payload.name,
+          firstName: payload.firstName,
+          lastName: payload.lastName,
           qualification: payload.qualification,
           specialty: payload.specialty,
           room: payload.room,
@@ -128,7 +134,7 @@ export default function DoctorsPage() {
         addToast({
           variant: "success",
           title: "Doctor added",
-          message: `${created.name} added to directory.`,
+          message: `${formatDoctorName(created)} added to directory.`,
         }),
       );
       void dispatch(
@@ -156,7 +162,7 @@ export default function DoctorsPage() {
         addToast({
           variant: "success",
           title: "Doctor removed",
-          message: `${deleteTarget.name} has been deleted.`,
+          message: `${formatDoctorName(deleteTarget)} has been deleted.`,
         }),
       );
       setDeleteTarget(null);
@@ -299,10 +305,10 @@ export default function DoctorsPage() {
                     <tr key={doc.id}>
                       <td className="py-3.5 pr-3">
                         <div className="flex items-center gap-3">
-                          <AvatarBadge name={doc.name} tone="teal" />
+                          <AvatarBadge name={formatDoctorName(doc)} tone="teal" />
                           <div>
                             <div className="text-[14px] font-medium text-[#141418]">
-                              {doc.name}
+                              {formatDoctorName(doc)}
                             </div>
                             <div className="text-[12px] text-[#71717A]">
                               {doc.qualification} • {doc.shiftHours}
@@ -385,7 +391,7 @@ export default function DoctorsPage() {
         title="Delete Doctor"
         subtitle={
           deleteTarget
-            ? `Are you sure you want to remove ${deleteTarget.name} from the clinic directory?`
+            ? `Are you sure you want to remove ${formatDoctorName(deleteTarget)} from the clinic directory?`
             : undefined
         }
       >

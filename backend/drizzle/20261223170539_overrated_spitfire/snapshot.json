@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e08f3592-f214-4ad9-8ec2-a55a79d8b0fb",
+  "prevIds": [
+    "50e062da-846d-4e68-b554-09283933b88a"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "vitals"
+      ],
+      "writes": [
+        "s|col|public.tokens.vitals",
+        "n|col|public.tokens.vitals",
+        "e|col|public.tokens.vitals"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "consultation_notes"
+      ],
+      "writes": [
+        "s|col|public.tokens.consultation_notes",
+        "n|col|public.tokens.consultation_notes",
+        "e|col|public.tokens.consultation_notes"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tokens\",\"vitals\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"tokens\",\"consultation_notes\"]"
+    }
+  ]
+}

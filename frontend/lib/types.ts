@@ -12,14 +12,6 @@ export type DoctorAvailability = "Available" | "In Consultation" | "On Break" | 
 
 export type TvLayoutMode = "Split View" | "Stage-wise Board" | "Doctor-wise Grid";
 
-export interface VitalsRecord {
-  bp: string;
-  temp: string;
-  hr: string;
-  spo2: string;
-  weight?: string;
-}
-
 export interface TokenItem {
   id: string;
   tokenNumber: string;
@@ -34,8 +26,6 @@ export interface TokenItem {
   issuedAt: string;
   slotTime?: string;
   slotDate?: string;
-  vitals?: VitalsRecord;
-  consultationNotes?: string;
 }
 
 export interface StaffUser {
@@ -52,7 +42,8 @@ export interface StaffUser {
 
 export interface DoctorProfile {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
   qualification: string;
   specialty: string;
   room: string;
@@ -60,6 +51,13 @@ export interface DoctorProfile {
   shiftHours: string;
   status: DoctorAvailability;
   linkedUserId?: string;
+}
+
+export function formatDoctorName(doctor: {
+  firstName: string;
+  lastName: string;
+}): string {
+  return `${doctor.firstName} ${doctor.lastName}`.trim();
 }
 
 export interface KioskDevice {

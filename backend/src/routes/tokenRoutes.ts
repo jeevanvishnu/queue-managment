@@ -177,23 +177,6 @@ router.post("/vital", createVitalToken);
  *                 type: string
  *                 format: uuid
  *                 nullable: true
- *               vitals:
- *                 type: object
- *                 nullable: true
- *                 properties:
- *                   bp:
- *                     type: string
- *                   temp:
- *                     type: string
- *                   hr:
- *                     type: string
- *                   spo2:
- *                     type: string
- *                   weight:
- *                     type: string
- *               consultationNotes:
- *                 type: string
- *                 nullable: true
  *     responses:
  *       200:
  *         description: Updated token
@@ -314,20 +297,6 @@ router.patch("/:id/hold", holdTokenHandler);
  *               doctorId:
  *                 type: string
  *                 format: uuid
- *               vitals:
- *                 type: object
- *                 nullable: true
- *                 properties:
- *                   bp:
- *                     type: string
- *                   temp:
- *                     type: string
- *                   hr:
- *                     type: string
- *                   spo2:
- *                     type: string
- *                   weight:
- *                     type: string
  *     responses:
  *       200:
  *         description: Transferred token
@@ -344,7 +313,7 @@ router.patch("/:id/transfer", transferTokenHandler);
  * @openapi
  * /api/tokens/{id}/complete:
  *   patch:
- *     summary: Complete a consultation token, save optional notes, and set doctor status to Available
+ *     summary: Complete a consultation token and set doctor status to Available
  *     tags: [Tokens]
  *     parameters:
  *       - in: path
@@ -353,16 +322,6 @@ router.patch("/:id/transfer", transferTokenHandler);
  *         schema:
  *           type: string
  *           format: uuid
- *     requestBody:
- *       required: false
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               consultationNotes:
- *                 type: string
- *                 nullable: true
  *     responses:
  *       200:
  *         description: Completed consultation token

@@ -10,11 +10,13 @@ export const doctorStatusEnum = pgEnum("doctor_status", [
 
 export const doctors = pgTable("doctors", {
   id: uuid("id").defaultRandom().primaryKey(),
-  name: varchar("name", { length: 255 }).notNull(),
+  firstName: varchar("first_name", { length: 120 }).notNull().default(""),
+  lastName: varchar("last_name", { length: 120 }).notNull().default(""),
   qualification: varchar("qualification", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 255 }).notNull(),
   room: varchar("room", { length: 100 }).notNull(),
   shiftHours: varchar("shift_hours", { length: 100 }).notNull(),
+  tokenPrefix: varchar("token_prefix", { length: 20 }).notNull().unique(),
   status: doctorStatusEnum("status").notNull().default("Available"),
   linkedUserId: uuid("linked_user_id").references(() => users.id, {
     onDelete: "set null",

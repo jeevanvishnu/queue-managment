@@ -1,31 +1,49 @@
-import { and, count, eq, gte, type SQL } from "drizzle-orm";
+import { and, eq, like, type SQL } from "drizzle-orm";
 import { getDatabase } from "../config/db.js";
 import {
   tokens,
   type NewToken,
   type Token,
   type TokenStage,
-  type VisitType,
 } from "../models/tokenModel.js";
 
 /**
- * Counts tokens issued today for a given visit type.
+ * Returns existing token numbers for a given prefix on an operational UAE date.
  */
-export async function countTodayTokensByVisitType(
-  visitType: VisitType,
-): Promise<number> {
+export async function findTokenNumbersByPrefixAndDate(
+  prefix: string,
+  tokenDate: string,
+): Promise<string[]> {
   const db = getDatabase();
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-
   const rows = await db
-    .select({ total: count(tokens.id) })
+    .select({ tokenNumber: tokens.tokenNumber })
     .from(tokens)
     .where(
-      and(eq(tokens.visitType, visitType), gte(tokens.issuedAt, startOfToday)),
+      and(
+        eq(tokens.tokenDate, tokenDate),
+        like(tokens.tokenNumber, `${prefix}%`),
+      ),
     );
 
-  return Number(rows[0]?.total ?? 0);
+  return rows.map((row) => row.tokenNumber);
+}
+
+/**
+ * Finds a token by tokenNumber and operational UAE tokenDate.
+ */
+export async function findTokenByNumberAndDate(
+  tokenNumber: string,
+  tokenDate: string,
+): Promise<Token | null> {
+  const db = getDatabase();
+  const rows = await db
+    .select()
+    .from(tokens)
+    .where(
+      and(eq(tokens.tokenNumber, tokenNumber), eq(tokens.tokenDate, tokenDate)),
+    )
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 /**

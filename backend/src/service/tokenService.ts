@@ -1,22 +1,28 @@
+import {
+  assertWithinUaeWorkingHours,
+  getUaeOperationalDate,
+} from "../config/uaeTime.js";
 import { broadcastEvent, type TokenEventPayload } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import type {
+  NewToken,
   Token,
   TokenStage,
   TokenStatus,
-  TokenVitals,
   VisitType,
 } from "../models/tokenModel.js";
 import {
   findDoctorById,
   updateDoctorById,
 } from "../repositories/doctorRepository.js";
+import { formatDoctorFullName } from "./doctorService.js";
 import {
-  countTodayTokensByVisitType,
   createToken,
   deleteTokenById,
   findInProgressTokensByScope,
   findTokenById,
+  findTokenByNumberAndDate,
+  findTokenNumbersByPrefixAndDate,
   updateTokenStageById,
 } from "../repositories/tokenRepository.js";
 
@@ -50,17 +56,10 @@ export interface UpdateTokenStageInput {
   status?: TokenStatus;
   assignedTo?: string;
   doctorId?: string | null;
-  vitals?: TokenVitals | null;
-  consultationNotes?: string | null;
 }
 
 export interface TransferTokenInput {
   doctorId: string;
-  vitals?: TokenVitals | null;
-}
-
-export interface CompleteTokenInput {
-  consultationNotes?: string | null;
 }
 
 function toTokenEventPayload(token: Token): TokenEventPayload {
@@ -78,39 +77,111 @@ function toTokenEventPayload(token: Token): TokenEventPayload {
   };
 }
 
-function formatTokenNumber(visitType: VisitType, todayCount: number): string {
-  if (visitType === "Walk-in") {
-    return `W-${100 + todayCount + 1}`;
+const MAX_TOKEN_INSERT_ATTEMPTS = 5;
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function getNextSequenceNumber(
+  prefix: string,
+  existingNumbers: string[],
+): number {
+  const pattern = new RegExp(`^${escapeRegex(prefix)}(\\d+)$`);
+  let maxSequence = 0;
+
+  for (const tokenNumber of existingNumbers) {
+    const match = pattern.exec(tokenNumber);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (Number.isFinite(parsed) && parsed > maxSequence) {
+        maxSequence = parsed;
+      }
+    }
   }
-  return `A-${String(todayCount + 1).padStart(3, "0")}`;
+
+  return maxSequence + 1;
+}
+
+function formatTokenNumber(prefix: string, sequence: number): string {
+  return `${prefix}${String(sequence).padStart(2, "0")}`;
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  const errRecord = error as { code?: unknown; cause?: { code?: unknown } };
+  return errRecord.code === "23505" || errRecord.cause?.code === "23505";
+}
+
+async function createUniqueTokenForDay(
+  prefix: string,
+  buildPayload: (tokenNumber: string, tokenDate: string) => NewToken,
+): Promise<Token> {
+  const now = new Date();
+  assertWithinUaeWorkingHours(now);
+  const tokenDate = getUaeOperationalDate(now);
+
+  for (let attempt = 0; attempt < MAX_TOKEN_INSERT_ATTEMPTS; attempt += 1) {
+    const existingNumbers = await findTokenNumbersByPrefixAndDate(
+      prefix,
+      tokenDate,
+    );
+    const nextSequence =
+      getNextSequenceNumber(prefix, existingNumbers) + attempt;
+    const tokenNumber = formatTokenNumber(prefix, nextSequence);
+
+    const duplicate = await findTokenByNumberAndDate(tokenNumber, tokenDate);
+    if (duplicate) {
+      continue;
+    }
+
+    try {
+      return await createToken(buildPayload(tokenNumber, tokenDate));
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        continue;
+      }
+      throw error;
+    }
+  }
+
+  throw new AppError(
+    409,
+    "Unable to allocate a unique token number; please retry",
+  );
 }
 
 /**
  * Creates a new Walk-in or Appointment token and broadcasts token:created.
  */
 export async function createNewToken(input: CreateTokenInput): Promise<Token> {
+  let prefix = "VT";
   if (input.doctorId) {
     const doctor = await findDoctorById(input.doctorId);
     if (!doctor) {
       throw new AppError(404, `Doctor not found: ${input.doctorId}`);
     }
+    prefix = doctor.tokenPrefix;
   }
 
-  const todayCount = await countTodayTokensByVisitType(input.visitType);
-  const tokenNumber = formatTokenNumber(input.visitType, todayCount);
-
-  const created = await createToken({
-    tokenNumber,
-    patientName: input.patientName.trim(),
-    patientMeta: input.patientMeta?.trim() || null,
-    visitType: input.visitType,
-    stage: "Reception",
-    status: "Waiting",
-    assignedTo: input.assignedTo?.trim() || "Reception Desk 1",
-    doctorId: input.doctorId ?? null,
-    slotDate: input.slotDate ?? null,
-    slotTime: input.slotTime ?? null,
-  });
+  const created = await createUniqueTokenForDay(
+    prefix,
+    (tokenNumber, tokenDate) => ({
+      tokenNumber,
+      tokenDate,
+      patientName: input.patientName.trim(),
+      patientMeta: input.patientMeta?.trim() || null,
+      visitType: input.visitType,
+      stage: "Reception",
+      status: "Waiting",
+      assignedTo: input.assignedTo?.trim() || "Reception Desk 1",
+      doctorId: input.doctorId ?? null,
+      slotDate: input.slotDate ?? null,
+      slotTime: input.slotTime ?? null,
+    }),
+  );
 
   broadcastEvent("token:created", toTokenEventPayload(created));
 
@@ -124,21 +195,23 @@ export async function createNewReceptionToken(
   input: CreateReceptionTokenInput,
 ): Promise<Token> {
   const visitType: VisitType = input.visitType ?? "Walk-in";
-  const todayCount = await countTodayTokensByVisitType(visitType);
-  const tokenNumber = formatTokenNumber(visitType, todayCount);
 
-  const created = await createToken({
-    tokenNumber,
-    patientName: input.patientName.trim(),
-    patientMeta: input.comments?.trim() || null,
-    visitType,
-    stage: "Reception",
-    status: "Waiting",
-    assignedTo: "Reception Desk 1",
-    doctorId: null,
-    slotDate: input.slotDate ?? null,
-    slotTime: input.slotTime ?? null,
-  });
+  const created = await createUniqueTokenForDay(
+    "CR",
+    (tokenNumber, tokenDate) => ({
+      tokenNumber,
+      tokenDate,
+      patientName: input.patientName.trim(),
+      patientMeta: input.comments?.trim() || null,
+      visitType,
+      stage: "Reception",
+      status: "Waiting",
+      assignedTo: "Reception Desk 1",
+      doctorId: null,
+      slotDate: input.slotDate ?? null,
+      slotTime: input.slotTime ?? null,
+    }),
+  );
 
   broadcastEvent("token:created", toTokenEventPayload(created));
 
@@ -151,29 +224,33 @@ export async function createNewReceptionToken(
 export async function createNewVitalToken(
   input: CreateVitalTokenInput,
 ): Promise<Token> {
+  let prefix = "VT";
   if (input.doctorId) {
     const doctor = await findDoctorById(input.doctorId);
     if (!doctor) {
       throw new AppError(404, `Doctor not found: ${input.doctorId}`);
     }
+    prefix = doctor.tokenPrefix;
   }
 
   const visitType: VisitType = input.visitType ?? "Walk-in";
-  const todayCount = await countTodayTokensByVisitType(visitType);
-  const tokenNumber = formatTokenNumber(visitType, todayCount);
 
-  const created = await createToken({
-    tokenNumber,
-    patientName: input.patientName.trim(),
-    patientMeta: input.comments?.trim() || null,
-    visitType,
-    stage: "Vital Signs",
-    status: "Waiting",
-    assignedTo: "Vital Signs Bay 1",
-    doctorId: input.doctorId ?? null,
-    slotDate: null,
-    slotTime: null,
-  });
+  const created = await createUniqueTokenForDay(
+    prefix,
+    (tokenNumber, tokenDate) => ({
+      tokenNumber,
+      tokenDate,
+      patientName: input.patientName.trim(),
+      patientMeta: input.comments?.trim() || null,
+      visitType,
+      stage: "Vital Signs",
+      status: "Waiting",
+      assignedTo: "Vital Signs Bay 1",
+      doctorId: input.doctorId ?? null,
+      slotDate: null,
+      slotTime: null,
+    }),
+  );
 
   broadcastEvent("token:created", toTokenEventPayload(created));
 
@@ -214,10 +291,6 @@ export async function updateTokenStage(
       ? { assignedTo: input.assignedTo.trim() }
       : {}),
     ...(input.doctorId !== undefined ? { doctorId: input.doctorId } : {}),
-    ...(input.vitals !== undefined ? { vitals: input.vitals } : {}),
-    ...(input.consultationNotes !== undefined
-      ? { consultationNotes: input.consultationNotes }
-      : {}),
   });
 
   if (!updated) {
@@ -287,7 +360,7 @@ export async function callToken(
     if (updatedDoctor) {
       broadcastEvent("doctor:status_changed", {
         id: updatedDoctor.id,
-        name: updatedDoctor.name,
+        name: formatDoctorFullName(updatedDoctor),
         status: updatedDoctor.status,
         room: updatedDoctor.room,
       });
@@ -366,8 +439,8 @@ export async function removeToken(id: string): Promise<Token> {
 }
 
 /**
- * Transfers a token from Vital Signs to Consultation for a selected doctor,
- * optionally saving vitals, and broadcasts WebSocket updates.
+ * Transfers a token from Vital Signs to Consultation for a selected doctor
+ * and broadcasts WebSocket updates.
  */
 export async function transferTokenToDoctor(
   id: string,
@@ -391,9 +464,8 @@ export async function transferTokenToDoctor(
     stage: "Consultation",
     status: "Waiting",
     doctorId: doctor.id,
-    assignedTo: doctor.name,
+    assignedTo: formatDoctorFullName(doctor),
     stageUpdatedAt: new Date(),
-    ...(input.vitals !== undefined ? { vitals: input.vitals } : {}),
   });
 
   if (!updated) {
@@ -411,13 +483,10 @@ export async function transferTokenToDoctor(
 }
 
 /**
- * Completes a consultation token, saves optional consultationNotes,
+ * Completes a consultation token,
  * sets the assigned doctor's status back to Available, and broadcasts WebSocket updates.
  */
-export async function completeToken(
-  id: string,
-  input: CompleteTokenInput,
-): Promise<Token> {
+export async function completeToken(id: string): Promise<Token> {
   const existing = await findTokenById(id);
   if (!existing) {
     throw new AppError(404, `Token not found: ${id}`);
@@ -433,9 +502,6 @@ export async function completeToken(
     status: "Completed",
     stageUpdatedAt: now,
     completedAt: now,
-    ...(input.consultationNotes !== undefined
-      ? { consultationNotes: input.consultationNotes }
-      : {}),
   });
 
   if (!updated) {
@@ -450,7 +516,7 @@ export async function completeToken(
     if (updatedDoctor) {
       broadcastEvent("doctor:status_changed", {
         id: updatedDoctor.id,
-        name: updatedDoctor.name,
+        name: formatDoctorFullName(updatedDoctor),
         status: updatedDoctor.status,
         room: updatedDoctor.room,
       });

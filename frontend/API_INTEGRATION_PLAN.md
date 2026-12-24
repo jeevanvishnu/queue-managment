@@ -21,7 +21,7 @@ All `/api/*` JSON responses wrap data as `{ success: true, data }` (except `POST
 | `PATCH` | `/api/users/:id` | Partial user + optional `password` | Updated user | `/admin/users` |
 | `PATCH` | `/api/users/:id/status` | `{ status }` | Updated user | `/admin/users` |
 | `GET` | `/api/doctors` | `?status&search` | `{ summary, doctors }` w/ `queueLoad` | `/admin/doctors` (see gaps) |
-| `POST` | `/api/doctors` | `{ name, qualification, specialty, room, shiftHours, status?, linkedUserId? }` | Created doctor | `/admin/doctors` |
+| `POST` | `/api/doctors` | `{ firstName, lastName, qualification, specialty, room, shiftHours, status?, linkedUserId? }` | Created doctor | `/admin/doctors` |
 | `PATCH` | `/api/doctors/:id` | Partial doctor fields | Updated doctor | `/admin/doctors` |
 | `DELETE` | `/api/doctors/:id` | — | Deleted doctor (`409` if active tokens) | `/admin/doctors` |
 | `GET` | `/api/doctors/:id/console` | — | KPIs, active patient (`vitals`), FIFO queue | `/doctor` |

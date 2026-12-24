@@ -6,7 +6,7 @@ import {
   apiPost,
   getApiErrorMessage,
 } from "@/lib/apiClient";
-import type { DoctorProfile, TokenItem, VitalsRecord } from "@/lib/types";
+import type { DoctorProfile, TokenItem } from "@/lib/types";
 
 export interface VitalsSummary {
   waitingForVitals: number;
@@ -25,7 +25,6 @@ interface ListDoctorsResponse {
 export interface TransferVitalsPayload {
   id: string;
   doctorId: string;
-  vitals?: VitalsRecord;
 }
 
 export interface VitalsState {
@@ -160,15 +159,12 @@ export const transferVitalsToken = createAsyncThunk<
   TokenItem,
   TransferVitalsPayload,
   { rejectValue: string }
->("vitals/transferVitalsToken", async ({ id, doctorId, vitals }, { rejectWithValue }) => {
+>("vitals/transferVitalsToken", async ({ id, doctorId }, { rejectWithValue }) => {
   try {
-    return await apiPatch<
-      TokenItem,
-      { doctorId: string; vitals?: VitalsRecord }
-    >(`/api/tokens/${id}/transfer`, {
-      doctorId,
-      ...(vitals ? { vitals } : {}),
-    });
+    return await apiPatch<TokenItem, { doctorId: string }>(
+      `/api/tokens/${id}/transfer`,
+      { doctorId },
+    );
   } catch (error) {
     return rejectWithValue(
       getApiErrorMessage(error, "Failed to transfer token to doctor."),

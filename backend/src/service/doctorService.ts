@@ -1,3 +1,4 @@
+import { getUaeOperationalDayBounds } from "../config/uaeTime.js";
 import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Doctor, DoctorStatus } from "../models/doctorModel.js";
@@ -9,6 +10,7 @@ import {
   countDoctorsByStatus,
   createDoctor,
   deleteDoctorById,
+  findAllDoctorTokenPrefixes,
   findDoctorById,
   findDoctorByLinkedUserId,
   findDoctorConsultationTokensFifo,
@@ -50,7 +52,8 @@ export interface DoctorConsoleResult {
 }
 
 export interface CreateDoctorInput {
-  name: string;
+  firstName: string;
+  lastName: string;
   qualification: string;
   specialty: string;
   room: string;
@@ -60,13 +63,97 @@ export interface CreateDoctorInput {
 }
 
 export interface UpdateDoctorInput {
-  name?: string;
+  firstName?: string;
+  lastName?: string;
   qualification?: string;
   specialty?: string;
   room?: string;
   shiftHours?: string;
   status?: DoctorStatus;
   linkedUserId?: string | null;
+}
+
+export function formatDoctorFullName(doctor: {
+  firstName: string;
+  lastName: string;
+}): string {
+  return `${doctor.firstName} ${doctor.lastName}`.trim();
+}
+
+export function splitFullName(fullName: string): {
+  firstName: string;
+  lastName: string;
+} {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return { firstName: "Doctor", lastName: "" };
+  }
+  if (parts.length === 1) {
+    return { firstName: parts[0], lastName: "" };
+  }
+  return {
+    firstName: parts[0],
+    lastName: parts.slice(1).join(" "),
+  };
+}
+
+const RESERVED_TOKEN_PREFIXES = new Set(["CR", "VT"]);
+
+/**
+ * Generates a unique uppercase token prefix from a doctor's name (e.g., JV, JAV).
+ */
+export async function generateUniqueDoctorTokenPrefix(
+  name: string,
+  excludeDoctorId?: string,
+): Promise<string> {
+  const existingPrefixes = await findAllDoctorTokenPrefixes(excludeDoctorId);
+  const taken = new Set<string>([
+    ...RESERVED_TOKEN_PREFIXES,
+    ...existingPrefixes.map((p) => p.toUpperCase()),
+  ]);
+
+  const cleaned = name
+    .trim()
+    .replace(/^dr\.?\s+/i, "")
+    .split(/\s+/)
+    .map((part) => part.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
+    .filter((part) => part.length > 0);
+
+  const candidates: string[] = [];
+
+  if (cleaned.length >= 2) {
+    const first = cleaned[0];
+    const last = cleaned[cleaned.length - 1];
+    const lastInitial = last[0];
+
+    for (let i = 1; i <= first.length; i += 1) {
+      candidates.push(`${first.slice(0, i)}${lastInitial}`.slice(0, 20));
+    }
+    for (let j = 2; j <= last.length; j += 1) {
+      candidates.push(`${first}${last.slice(0, j)}`.slice(0, 20));
+    }
+  } else if (cleaned.length === 1) {
+    const single = cleaned[0];
+    const minLen = Math.min(2, single.length);
+    for (let i = minLen; i <= single.length; i += 1) {
+      candidates.push(single.slice(0, i).slice(0, 20));
+    }
+  } else {
+    candidates.push("DR");
+  }
+
+  for (const candidate of candidates) {
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+
+  const fallbackBase = (candidates[0] ?? "DR").slice(0, 16);
+  let suffix = 2;
+  while (taken.has(`${fallbackBase}${suffix}`)) {
+    suffix += 1;
+  }
+  return `${fallbackBase}${suffix}`;
 }
 
 /**
@@ -145,12 +232,19 @@ export async function createDoctorProfile(
     await validateLinkedDoctorUser(input.linkedUserId);
   }
 
+  const firstName = input.firstName.trim();
+  const lastName = input.lastName.trim();
+  const fullName = formatDoctorFullName({ firstName, lastName });
+  const tokenPrefix = await generateUniqueDoctorTokenPrefix(fullName);
+
   const created = await createDoctor({
-    name: input.name.trim(),
+    firstName,
+    lastName,
     qualification: input.qualification.trim(),
     specialty: input.specialty.trim(),
     room: input.room.trim(),
     shiftHours: input.shiftHours.trim(),
+    tokenPrefix,
     status: input.status ?? "Available",
     linkedUserId: input.linkedUserId ?? null,
   });
@@ -177,8 +271,26 @@ export async function updateDoctorProfile(
     await validateLinkedDoctorUser(input.linkedUserId, id);
   }
 
+  const nextFirstName =
+    input.firstName !== undefined
+      ? input.firstName.trim()
+      : existing.firstName;
+  const nextLastName =
+    input.lastName !== undefined ? input.lastName.trim() : existing.lastName;
+  const prevFullName = formatDoctorFullName(existing);
+  const nextFullName = formatDoctorFullName({
+    firstName: nextFirstName,
+    lastName: nextLastName,
+  });
+  const nextTokenPrefix =
+    nextFullName !== prevFullName
+      ? await generateUniqueDoctorTokenPrefix(nextFullName, id)
+      : undefined;
+
   const updated = await updateDoctorById(id, {
-    ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+    ...(input.firstName !== undefined ? { firstName: nextFirstName } : {}),
+    ...(input.lastName !== undefined ? { lastName: nextLastName } : {}),
+    ...(nextTokenPrefix !== undefined ? { tokenPrefix: nextTokenPrefix } : {}),
     ...(input.qualification !== undefined
       ? { qualification: input.qualification.trim() }
       : {}),
@@ -202,7 +314,7 @@ export async function updateDoctorProfile(
   if (input.status !== undefined && input.status !== existing.status) {
     broadcastEvent("doctor:status_changed", {
       id: updated.id,
-      name: updated.name,
+      name: formatDoctorFullName(updated),
       status: updated.status,
       room: updated.room,
     });
@@ -252,11 +364,8 @@ export async function getDoctorConsole(
   }
 
   const now = new Date();
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-
-  const startOfTomorrow = new Date(startOfToday);
-  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+  const { startOfDay: startOfToday, endOfDay: startOfTomorrow } =
+    getUaeOperationalDayBounds(now);
 
   const [consultationTokens, completedToday] = await Promise.all([
     findDoctorConsultationTokensFifo(doctorId),

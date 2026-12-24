@@ -1,0 +1,166 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "7c79d35a-1f31-4481-a3eb-8e715acdde12",
+  "prevIds": [
+    "e08f3592-f214-4ad9-8ec2-a55a79d8b0fb"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "doctors",
+        "token_prefix"
+      ],
+      "writes": [
+        "s|col|public.doctors.token_prefix",
+        "n|col|public.doctors.token_prefix",
+        "e|col|public.doctors.token_prefix"
+      ],
+      "reads": [
+        "n|tbl|public.doctors",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "tokens",
+        "token_date"
+      ],
+      "writes": [
+        "s|col|public.tokens.token_date",
+        "n|col|public.tokens.token_date",
+        "e|col|public.tokens.token_date"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "doctors"
+      ],
+      "writes": [
+        "s|uq|public.doctors.doctors_token_prefix_key",
+        "n|uq|public.doctors.doctors_token_prefix_key",
+        "e|uq|public.doctors.doctors_token_prefix_key",
+        "n|con|public.doctors.doctors_token_prefix_key",
+        "n|rel|public.doctors_token_prefix_key"
+      ],
+      "reads": [
+        "n|tbl|public.doctors",
+        "n|sch|public",
+        "n|col|public.doctors.token_prefix"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "tokens",
+        "tokens_number_date_unique"
+      ],
+      "writes": [
+        "s|idx|public.tokens_number_date_unique",
+        "n|idx|public.tokens_number_date_unique",
+        "e|idx|public.tokens_number_date_unique",
+        "n|rel|public.tokens_number_date_unique"
+      ],
+      "reads": [
+        "n|tbl|public.tokens",
+        "n|sch|public",
+        "n|col|public.tokens.token_number",
+        "n|col|public.tokens.token_date"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doctors",
+        "name": "token_prefix",
+        "type": "varchar(20)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tokens",
+        "name": "token_date",
+        "type": "varchar(10)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "tokens",
+        "name": "tokens_number_date_unique",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "token_number",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "token_date",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "doctors",
+        "name": "doctors_token_prefix_key",
+        "nameExplicit": false,
+        "columns": [
+          "token_prefix"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

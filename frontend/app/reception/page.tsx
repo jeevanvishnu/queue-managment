@@ -18,7 +18,12 @@ import {
   recallToken,
 } from "@/lib/store/slices/receptionSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
-import type { TokenItem, VisitType } from "@/lib/types";
+import { formatTimeOnly } from "@/lib/formatDate";
+import {
+  formatDoctorName,
+  type TokenItem,
+  type VisitType,
+} from "@/lib/types";
 
 export default function ReceptionPage() {
   const dispatch = useAppDispatch();
@@ -369,7 +374,7 @@ export default function ReceptionPage() {
                     {activeToken.tokenNumber}
                   </div>
                   <div className="text-[12px] text-[#71717A] tabular-nums mt-1">
-                    Issued {activeToken.issuedAt} • {activeToken.waitMinutes}m wait
+                    Issued {formatTimeOnly(activeToken.issuedAt)} • {activeToken.waitMinutes}m wait
                   </div>
                 </div>
                 <span
@@ -616,7 +621,7 @@ export default function ReceptionPage() {
                         </td>
                         <td className="py-3.5 pr-3 text-[13px] text-[#52525B] tabular-nums">
                           <div className="font-medium text-[#141418]">
-                            {token.issuedAt}
+                            {formatTimeOnly(token.issuedAt)}
                           </div>
                           <div className="text-[11px] text-[#71717A]">
                             {token.waitMinutes}m wait
@@ -815,7 +820,7 @@ export default function ReceptionPage() {
                 <option value="">Unassigned (assign at Vitals)</option>
                 {doctors.map((doc) => (
                   <option key={doc.id} value={doc.id}>
-                    {doc.name} — {doc.specialty} ({doc.room})
+                    {formatDoctorName(doc)} — {doc.specialty} ({doc.room})
                   </option>
                 ))}
               </select>

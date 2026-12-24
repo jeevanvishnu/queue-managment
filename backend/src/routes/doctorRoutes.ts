@@ -28,7 +28,7 @@ router.use(authenticate);
  *         name: search
  *         schema:
  *           type: string
- *         description: Matches name, specialty, or room
+ *         description: Matches firstName, lastName, specialty, or room
  *     responses:
  *       200:
  *         description: Doctor summary and list
@@ -53,9 +53,11 @@ router.get("/", requireRole("Admin"), getDoctors);
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, qualification, specialty, room, shiftHours]
+ *             required: [firstName, lastName, qualification, specialty, room, shiftHours]
  *             properties:
- *               name:
+ *               firstName:
+ *                 type: string
+ *               lastName:
  *                 type: string
  *               qualification:
  *                 type: string
@@ -108,7 +110,9 @@ router.post("/", requireRole("Admin"), createDoctor);
  *           schema:
  *             type: object
  *             properties:
- *               name:
+ *               firstName:
+ *                 type: string
+ *               lastName:
  *                 type: string
  *               qualification:
  *                 type: string

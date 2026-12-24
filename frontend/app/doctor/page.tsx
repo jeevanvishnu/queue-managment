@@ -13,7 +13,7 @@ import {
   recallDoctorToken,
 } from "@/lib/store/slices/doctorConsoleSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
-import type { TokenItem } from "@/lib/types";
+import { formatDoctorName, type TokenItem } from "@/lib/types";
 
 export default function DoctorConsolePage() {
   const dispatch = useAppDispatch();
@@ -39,7 +39,6 @@ export default function DoctorConsolePage() {
     return new URLSearchParams(window.location.search).get("doctorId") ?? "";
   });
   const [doctorIdInput, setDoctorIdInput] = useState<string>("");
-  const [notes, setNotes] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,7 +71,6 @@ export default function DoctorConsolePage() {
 
   async function handleCallToken(token: TokenItem) {
     try {
-      setNotes("");
       const updated = await dispatch(callDoctorToken(token.id)).unwrap();
       showNotice(
         `Calling token ${updated.tokenNumber} to ${selectedDoctor?.room ?? "room"}.`,
@@ -135,7 +133,6 @@ export default function DoctorConsolePage() {
       const completed = await dispatch(
         completeDoctorToken({
           id: currentPatient.id,
-          consultationNotes: notes.trim() || undefined,
         }),
       ).unwrap();
       showNotice(`Token ${completed.tokenNumber} marked as Completed.`);
@@ -146,7 +143,6 @@ export default function DoctorConsolePage() {
           message: `Token ${completed.tokenNumber} marked as Completed.`,
         }),
       );
-      setNotes("");
       refreshConsole();
     } catch (errorMessage) {
       dispatch(
@@ -189,12 +185,18 @@ export default function DoctorConsolePage() {
       <div className="bg-white rounded-2xl p-4 mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <AvatarBadge
-            name={selectedDoctor?.name ?? authUser?.name ?? "Doctor"}
+            name={
+              selectedDoctor
+                ? formatDoctorName(selectedDoctor)
+                : (authUser?.name ?? "Doctor")
+            }
             tone="teal"
           />
           <div>
             <div className="text-[14px] font-medium text-[#141418]">
-              {selectedDoctor?.name ?? authUser?.name ?? "Select Doctor"}
+              {selectedDoctor
+                ? formatDoctorName(selectedDoctor)
+                : (authUser?.name ?? "Select Doctor")}
             </div>
             <div className="text-[12px] text-[#71717A]">
               {selectedDoctor
@@ -221,7 +223,7 @@ export default function DoctorConsolePage() {
               >
                 {doctors.map((doc) => (
                   <option key={doc.id} value={doc.id}>
-                    {doc.name} ({doc.room})
+                    {formatDoctorName(doc)} ({doc.room})
                   </option>
                 ))}
               </select>
@@ -322,58 +324,6 @@ export default function DoctorConsolePage() {
                 </span>
               </div>
 
-              {/* Recorded Vitals Summary */}
-              <div className="p-3.5 rounded-xl bg-[#F0FDFA]">
-                <div className="text-[12px] font-medium text-[#0F766E] mb-2">
-                  Recorded Vital Signs
-                </div>
-                {currentPatient.vitals ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px] tabular-nums">
-                    <div>
-                      <span className="text-[#71717A] block">BP</span>
-                      <span className="font-medium text-[#141418]">
-                        {currentPatient.vitals.bp}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[#71717A] block">Temp</span>
-                      <span className="font-medium text-[#141418]">
-                        {currentPatient.vitals.temp}°C
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[#71717A] block">HR</span>
-                      <span className="font-medium text-[#141418]">
-                        {currentPatient.vitals.hr} bpm
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[#71717A] block">SpO2</span>
-                      <span className="font-medium text-[#141418]">
-                        {currentPatient.vitals.spo2}%
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="text-[12px] text-[#52525B]">
-                    Vitals cleared at triage.
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                  Consultation Notes (Optional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Enter summary or follow-up instructions..."
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-                />
-              </div>
-
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
@@ -419,7 +369,7 @@ export default function DoctorConsolePage() {
               </h2>
               <p className="text-[12px] text-[#71717A]">
                 Patients cleared by Vital Signs waiting for{" "}
-                {selectedDoctor?.name ?? "Doctor"}
+                {selectedDoctor ? formatDoctorName(selectedDoctor) : "Doctor"}
               </p>
             </div>
             <button
@@ -458,7 +408,10 @@ export default function DoctorConsolePage() {
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
                       No patients currently waiting for{" "}
-                      {selectedDoctor?.name ?? "Doctor"}.
+                      {selectedDoctor
+                        ? formatDoctorName(selectedDoctor)
+                        : "Doctor"}
+                      .
                     </td>
                   </tr>
                 ) : (
@@ -485,7 +438,7 @@ export default function DoctorConsolePage() {
                       </td>
                       <td className="py-3.5 pr-3">
                         <StatusPill
-                          label={token.vitals ? "Vitals Recorded" : "Vitals Ready"}
+                          label="Vitals Ready"
                           tone="positive"
                         />
                       </td>
