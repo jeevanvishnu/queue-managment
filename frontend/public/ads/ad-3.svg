@@ -1,0 +1,26 @@
+<svg width="960" height="720" viewBox="0 0 960 720" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="960" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181B"/>
+      <stop offset="60%" stop-color="#2E1065"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+    <radialGradient id="glow3" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 170) rotate(135) scale(400)">
+      <stop stop-color="#C4B5FD" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#C4B5FD" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="720" rx="24" fill="url(#bg3)"/>
+  <rect width="960" height="720" rx="24" fill="url(#glow3)"/>
+  <circle cx="775" cy="530" r="185" fill="#FFFFFF" fill-opacity="0.06"/>
+  <circle cx="775" cy="530" r="115" fill="#FFFFFF" fill-opacity="0.09"/>
+  <rect x="64" y="68" width="230" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.14"/>
+  <text x="179" y="92" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" letter-spacing="1.2">IN-HOUSE PHARMACY</text>
+  <text x="64" y="210" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="700">Fast Lab Results</text>
+  <text x="64" y="274" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="700">&amp; Pharmacy</text>
+  <text x="64" y="340" fill="#E4E4E7" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="400">Direct insurance billing and express prescription</text>
+  <text x="64" y="374" fill="#E4E4E7" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="400">pickup right after your consultation.</text>
+  <rect x="64" y="446" width="270" height="62" rx="14" fill="#FFFFFF"/>
+  <text x="199" y="484" text-anchor="middle" fill="#6D28D9" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">Open Till 11:00 PM</text>
+  <text x="64" y="646" fill="#D4D4D8" font-family="system-ui, -apple-system, sans-serif" font-size="16">Ground Floor Lounge • Dummy Ad Banner 3</text>
+</svg>

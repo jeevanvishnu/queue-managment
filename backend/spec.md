@@ -1,6 +1,6 @@
 # ClinicFlow Token Management System — Backend Specification
 
-> **Status:** Approved (Phase 1 — Admin Portal)  
+> **Status:** Approved (Phase 1 — Admin Portal & Staff Operations; Phase 2 — Kiosk, TV Display & Ads Management)  
 > **Stack:** Express 5 (`TypeScript`), Neon Postgres, Drizzle ORM, Zod, `bcrypt`, HTTP-only Cookie JWT, WebSocket (`websocket`), Swagger (`swagger-jsdoc` / `swagger-ui-express`)
 
 ---
@@ -96,6 +96,51 @@ Per `backend/AGENTS.md`:
 | `vitalsNurseEnabled` | `boolean` | Toggleable |
 | `doctorEnabled` | `boolean` | Toggleable |
 
+### 2.5 `display_settings`
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `varchar` (PK) | Singleton key `'default'` |
+| `kioskDisplayEnabled` | `boolean` | Default `true` (ON/OFF toggle for `/` self-service screen) |
+| `kioskOfflineMessage` | `text` | Message rendered on `/` when `kioskDisplayEnabled = false` (never `404`) |
+| `headline` | `varchar` | Kiosk welcome headline |
+| `showLogo` | `boolean` | Default `true` |
+| `enableWalkIn` | `boolean` | Default `true` |
+| `enableAppointment` | `boolean` | Default `true` |
+| `footerNote` | `varchar` | Kiosk footer text |
+| `languages` | `jsonb` | Supported kiosk languages (e.g., `["en", "ar"]`) |
+| `adsScreenText` | `text` | Default promotional/ads text shown on ad displays |
+| `adsLayoutMode` | `enum` | `'Split Screen' | 'Side by Side' | 'Bottom Banner' | 'Full Screen' | 'Off'` |
+| `tvDisplayEnabled` | `boolean` | Default `true` (ON/OFF toggle for TV waiting screens) |
+| `receptionTvEnabled` | `boolean` | Default `true` (ON/OFF toggle for `/reception-token`) |
+| `doctorTvEnabled` | `boolean` | Default `true` (ON/OFF toggle for `/doctor-token`) |
+| `tvOfflineMessage` | `text` | Message rendered on TV screens when toggled OFF (never `404`) |
+| `layoutMode` | `enum` | `'Split View' | 'Stage-wise Board' | 'Doctor-wise Grid'` |
+| `showRoomNumber` | `boolean` | Default `true` |
+| `showDoctorName` | `boolean` | Default `true` |
+| `showWaitEstimate` | `boolean` | Default `true` |
+| `tickerEnabled` | `boolean` | Default `true` |
+| `tickerText` | `text` | Optional scrolling ticker text |
+| `chimeEnabled` | `boolean` | Default `true` |
+| `voiceCalloutEnabled` | `boolean` | Default `false` |
+| `refreshSeconds` | `integer` | `5 | 10 | 15` (default `5`) |
+| `updatedAt` | `timestamp` | Default `now()` |
+
+### 2.6 `ads`
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` (PK) | Default `gen_random_uuid()` |
+| `title` | `varchar` | Ad Title (required) |
+| `mediaType` | `enum` | `'image' | 'video'` (Media Type) |
+| `cloudinaryPublicId` | `varchar` | Cloudinary asset public ID for image/video management |
+| `cloudinaryUrl` | `varchar` | Cloudinary `secure_url` returned after upload |
+| `durationSec` | `integer` | Display duration in seconds (`3`–`120`, default `10`) |
+| `displayTarget` | `enum` | `'all' | 'kiosk' | 'reception' | 'doctor'` (Display Screen) |
+| `adText` | `text` (nullable) | Ads Screen Text / caption for this advertisement |
+| `active` | `boolean` | Default `true` (`Active` / `Inactive` toggle) |
+| `sortOrder` | `integer` | Default `0` |
+| `createdAt` | `timestamp` | Default `now()` |
+| `updatedAt` | `timestamp` | Default `now()` |
+
 ---
 
 ## 3. Phase 1 Features & API Endpoints
@@ -104,7 +149,7 @@ Per `backend/AGENTS.md`:
 - `POST /api/auth/login` — Verify email + password (`bcrypt`), reject `Disabled` users (`403`), update `lastLoginAt`, and set an **HTTP-only cookie** containing the signed JWT.
 - `POST /api/auth/logout` — Clear the HTTP-only auth cookie.
 - `GET /api/auth/me` — Return current authenticated staff user & effective role permissions.
-- **Auth & RBAC Middleware:** Protect all `/api/dashboard/*`, `/api/tokens/*`, `/api/roles/*`, `/api/users/*`, and `/api/doctors/*` routes; verify JWT cookie and check `role_permissions` for the user's role.
+- **Auth & RBAC Middleware:** Protect all `/api/dashboard/*`, `/api/tokens/*`, `/api/roles/*`, `/api/users/*`, `/api/doctors/*`, `/api/admin/kiosk/*`, `/api/admin/tv/*`, and `/api/admin/ads/*` routes; verify JWT cookie and check `role_permissions` for the user's role. Public display endpoints (`/api/display/*`) do not require staff authentication.
 
 ### 3.2 Admin Operations Dashboard (`/admin`)
 - `GET /api/dashboard/summary`
@@ -198,17 +243,61 @@ Per `backend/AGENTS.md`:
 
 ---
 
-## 5. Real-Time Updates (WebSocket)
+## 5. Phase 2 Features — Kiosk, TV Display & Ads Management
+
+### 5.1 Admin Self-Service Kiosk Management (`/admin/kiosk` — Self-Service Kiosk Tab)
+- `GET /api/admin/kiosk`
+  - Returns current kiosk settings (`kioskDisplayEnabled`, `kioskOfflineMessage`, `headline`, `showLogo`, `enableWalkIn`, `enableAppointment`, `footerNote`, `languages`, `adsScreenText`, `adsLayoutMode`).
+- `PUT /api/admin/kiosk/config`
+  - Updates kiosk settings, including the **Self-Service Display ON/OFF** toggle (`kioskDisplayEnabled`) and customizable `kioskOfflineMessage` shown on `/` when disabled. Broadcasts `kiosk:config_updated` via WebSocket.
+
+### 5.2 Admin TV Waiting-Room Display Management (`/admin/kiosk` — TV Waiting-Room Display Tab)
+- `GET /api/admin/tv`
+  - Returns current TV display settings (`tvDisplayEnabled`, `receptionTvEnabled`, `doctorTvEnabled`, `tvOfflineMessage`, `layoutMode`, `showRoomNumber`, `showDoctorName`, `showWaitEstimate`, `tickerEnabled`, `tickerText`, `chimeEnabled`, `voiceCalloutEnabled`, `refreshSeconds`).
+- `PUT /api/admin/tv/config`
+  - Updates TV display settings, including **TV Waiting-Room Display ON/OFF** toggles (`tvDisplayEnabled`, `receptionTvEnabled`, `doctorTvEnabled`) and `tvOfflineMessage` shown on `/reception-token` and `/doctor-token` when disabled. Broadcasts `tv:config_updated` via WebSocket.
+
+### 5.3 Admin Ads Management (`/admin/kiosk` — Ads Management Tab)
+- `GET /api/admin/ads`
+  - Lists all advertisements ordered by `sortOrder ASC, createdAt DESC`, with optional `displayTarget` (`all` | `kiosk` | `reception` | `doctor`) and `active` (`true` | `false`) query filters.
+- `POST /api/admin/ads/upload`
+  - Uploads an **image or video** directly to **Cloudinary** (`https://api.cloudinary.com/v1_1/<cloud_name>/<resource_type>/upload`) without installing any new npm packages: accepts Express built-in raw/JSON payload, validates image/video MIME type and size, signs the upload using Node.js `crypto` (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`), uploads via built-in `fetch` + `FormData`, and returns `{ cloudinaryUrl, cloudinaryPublicId, mediaType }`.
+- `POST /api/admin/ads`
+  - Creates a new advertisement accepting `title`, `mediaType` (`'image' | 'video'`), `cloudinaryUrl`, `cloudinaryPublicId`, `durationSec` (`3`–`120`), `displayTarget` (`'all' | 'kiosk' | 'reception' | 'doctor'`), optional `adText` (Ads Screen Text), and `active` (default `true`). Broadcasts `ads:updated` via WebSocket.
+- `PATCH /api/admin/ads/:id`
+  - **Edits** an existing advertisement (`title`, `mediaType`, `cloudinaryUrl`, `cloudinaryPublicId`, `durationSec`, `displayTarget`, `adText`, `active`, `sortOrder`). If `cloudinaryPublicId` changes, destroys the previous asset in Cloudinary via its REST Destroy API. Broadcasts `ads:updated` via WebSocket.
+- `PATCH /api/admin/ads/:id/status`
+  - Toggles or sets an advertisement's `active` status (`Active` / `Inactive`) and broadcasts `ads:updated` via WebSocket.
+- `DELETE /api/admin/ads/:id`
+  - **Deletes** an advertisement and destroys its asset in Cloudinary (`cloudinaryPublicId`) via the Cloudinary REST Destroy API. Broadcasts `ads:updated` via WebSocket.
+
+### 5.4 Public Display Endpoints (`/`, `/reception-token`, `/doctor-token`)
+- `GET /api/display/kiosk`
+  - **Always returns `200`** (never `404` when turned off).
+  - Returns `{ displayEnabled, offlineMessage, config, ads }` where `ads` includes only `active = true` ads targeting `'all'` or `'kiosk'`.
+  - When `kioskDisplayEnabled === false`, the `/` self-service screen renders `offlineMessage` instead of the token form or a `404` error.
+- `POST /api/display/kiosk/tokens`
+  - Public self-service token creation for `/`.
+  - Rejects with `403` and `offlineMessage` if `kioskDisplayEnabled === false`.
+  - Enforces UAE working hours (`06:30`–`23:00` `Asia/Dubai`), creates a `Reception` stage token (`CR01`, `CR02`, ...) with `patientName`, `patientMeta` (mobile), and `visitType` (`'Walk-in' | 'Appointment'`), and broadcasts `token:created` via WebSocket.
+- `GET /api/display/tv/reception`
+  - **Always returns `200`** (never `404` when turned off).
+  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && receptionTvEnabled`, `rows` lists active/waiting `Reception` tokens (`tokenNumber`, `counter`/`assignedTo`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'reception'`.
+- `GET /api/display/tv/doctor`
+  - **Always returns `200`** (never `404` when turned off).
+  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && doctorTvEnabled`, `rows` lists active/waiting `Consultation` tokens (`tokenNumber`, `room`, `doctor`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'doctor'`.
+
+---
+
+## 6. Real-Time Updates (WebSocket)
 - WebSocket server attached to the HTTP server in `src/server.ts`.
 - Emits events on:
   - Token created / called / recalled / held / removed / transferred / completed
   - Doctor availability status changed
   - Role permission matrix updated
-
----
-
-## 6. Deferred Features (Later Phases)
-- **Kiosk & TV Display Management** (`/admin/kiosk` — kiosk devices, kiosk config, TV devices, TV layout config).
+  - Kiosk settings updated (`kiosk:config_updated`)
+  - TV display settings updated (`tv:config_updated`)
+  - Advertisement created / edited / toggled / deleted (`ads:updated`)
 
 ---
 
@@ -224,3 +313,5 @@ Per `backend/AGENTS.md`:
    - **Formats:** Reception tokens use `CR01`, `CR02`, ...; doctor-assigned tokens use the doctor's unique `tokenPrefix` + 2-digit sequence (e.g., `JV01` for `Jeevan Vishnu`); unassigned vital/general tokens use `VT01`, `VT02`, ....
    - **Doctor Prefix Collision Resolution:** Doctor prefixes are derived from first + last initials (stripping `Dr.`), and collisions (e.g., `Jayan Vishnu` when `JV` is already taken by `Jeevan Vishnu`) expand using subsequent letters of the first name (`JAV`, `JAYV`, ...) with a numeric fallback if needed.
    - **Uniqueness:** `(tokenNumber, tokenDate)` is enforced unique at both the service and database index levels.
+7. **Kiosk & TV Offline Behavior:** Turning OFF the Self-Service Kiosk or TV Waiting-Room Display never returns `404`; public display endpoints return HTTP `200` with `displayEnabled: false` and the configured `offlineMessage` so the screen displays the maintenance/offline message cleanly.
+8. **Zero-Dependency Cloudinary Ad Media Uploads:** Image and video uploads for Ads Management use Express built-in body/raw parsing, Node.js `crypto` signatures, and built-in `fetch` + `FormData` against the Cloudinary REST API (`cloudinaryUrl` and `cloudinaryPublicId`), without installing any additional npm packages.

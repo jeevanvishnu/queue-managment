@@ -19,6 +19,7 @@
 16. Doctor Consultation Completion (`PATCH /api/tokens/:id/complete` with `consultationNotes`, doctor status `Available`, WebSocket broadcast & Swagger verification)
 17. Reception Token Creation & Nullable `patientMeta` (`tokens.patientMeta` nullable default `null`, `POST /api/tokens/reception` + WebSocket broadcast & Swagger docs)
 18. UAE Working Hours, Daily Reset & Unique Token Prefixes (`CR01`, doctor `JV01`/`JAV01` with collision expansion, `VT01`, 6:30 AM – 11:00 PM `Asia/Dubai` enforcement, 6:30 AM daily reset, and per-day `(tokenNumber, tokenDate)` uniqueness)
+19. Admin Kiosk & TV Display Settings (`display_settings` singleton schema pushed via Drizzle, `GET /api/admin/kiosk`, `PUT /api/admin/kiosk/config`, `GET /api/admin/tv`, `PUT /api/admin/tv/config`, Zod validation, Swagger docs, and `kiosk:config_updated` / `tv:config_updated` WebSocket broadcasts)
 
 ## In progress
 
@@ -45,5 +46,6 @@
 - Implemented Doctor Consultation Completion (`PATCH /api/tokens/:id/complete`) saving optional `consultationNotes`, setting `stage = 'Completed'`, `status = 'Completed'`, and `completedAt`, resetting the assigned doctor's status to `Available` (`doctor:status_changed`), and broadcasting `token:completed`, `token:stage_changed`, and `token:status_changed` over WebSocket.
 - Made `tokens.patientMeta` nullable (default `null`) in `src/models/tokenModel.ts` and added `POST /api/tokens/reception` (`Admin` / `Receptionist`, mandatory `patientName`, optional `comments` stored in `patientMeta`, `token:created` WebSocket broadcast, and Swagger docs). Also added `src/types/express.d.ts` to `"files"` in `tsconfig.json` for OneDrive `ReparsePoint` compatibility.
 - Added `src/config/uaeTime.ts` for `Asia/Dubai` working hours (`06:30`–`23:00`) validation and `06:30` daily operational day bounds (`tokenDate`), added unique `doctors.tokenPrefix` with first-name expansion on initials collisions (e.g. `JV` -> `JAV`), added `tokens.tokenDate` with a composite unique index `(tokenNumber, tokenDate)`, and updated token generation (`CR01`, `<DoctorPrefix>01`, `VT01`) to compute `max + 1` sequences with conflict retries.
+- Implemented Slice 1 Admin Kiosk & TV Display Settings (`display_settings` singleton table in `src/models/displaySettingsModel.ts`, `displaySettingsRepository.ts`, `displaySettingsService.ts`, `displaySettingsController.ts`, `adminKioskRoutes.ts`, `adminTvRoutes.ts`) protected by `authenticate` + `requireRole("Admin")` with `kioskDisplayEnabled`, `kioskOfflineMessage`, `tvDisplayEnabled`, `receptionTvEnabled`, `doctorTvEnabled`, `tvOfflineMessage`, and real-time `kiosk:config_updated` / `tv:config_updated` WebSocket events.
 
 ## Known problems

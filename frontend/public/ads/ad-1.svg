@@ -1,0 +1,26 @@
+<svg width="960" height="720" viewBox="0 0 960 720" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="960" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141418"/>
+      <stop offset="55%" stop-color="#271422"/>
+      <stop offset="100%" stop-color="#DB2C66"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 160) rotate(135) scale(420)">
+      <stop stop-color="#F472B6" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#F472B6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="720" rx="24" fill="url(#bg1)"/>
+  <rect width="960" height="720" rx="24" fill="url(#glow1)"/>
+  <circle cx="770" cy="540" r="190" fill="#FFFFFF" fill-opacity="0.06"/>
+  <circle cx="770" cy="540" r="120" fill="#FFFFFF" fill-opacity="0.08"/>
+  <rect x="64" y="68" width="210" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.14"/>
+  <text x="169" y="92" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" letter-spacing="1.2">METRO STARCARE</text>
+  <text x="64" y="210" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="700">Comprehensive</text>
+  <text x="64" y="274" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="700">Health Checkup</text>
+  <text x="64" y="340" fill="#E4E4E7" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="400">Full blood panel, cardiac screening &amp; doctor consultation</text>
+  <text x="64" y="374" fill="#E4E4E7" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="400">with same-day digital reports.</text>
+  <rect x="64" y="446" width="250" height="62" rx="14" fill="#FFFFFF"/>
+  <text x="189" y="484" text-anchor="middle" fill="#DB2C66" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">AED 299 Only</text>
+  <text x="64" y="646" fill="#D4D4D8" font-family="system-ui, -apple-system, sans-serif" font-size="16">Ask at Reception Desk • Dummy Ad Banner 1</text>
+</svg>

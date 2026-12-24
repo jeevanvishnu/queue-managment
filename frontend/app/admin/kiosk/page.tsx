@@ -6,11 +6,18 @@ import { useClinicStore } from "@/components/ClinicProvider";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { KioskPreviewCard } from "@/components/kiosk/KioskPreviewCard";
 import { TvPreviewCard } from "@/components/kiosk/TvPreviewCard";
-import { KioskAdsLayoutMode, TvLayoutMode } from "@/lib/types";
 
 type ActiveTab = "kiosk" | "tv" | "ads";
 
 type AdMediaType = "image" | "video";
+type AdDisplayTarget = "all" | "kiosk" | "reception" | "doctor";
+
+const AD_DISPLAY_LABELS: Record<AdDisplayTarget, string> = {
+  all: "All Displays",
+  kiosk: "Kiosk",
+  reception: "Reception",
+  doctor: "Doctor",
+};
 
 interface KioskAd {
   id: string;
@@ -18,6 +25,7 @@ interface KioskAd {
   mediaType: AdMediaType;
   mediaUrl: string;
   durationSec: number;
+  displayTarget: AdDisplayTarget;
   active: boolean;
 }
 
@@ -28,6 +36,7 @@ const INITIAL_ADS: KioskAd[] = [
     mediaType: "image",
     mediaUrl: "/logo.webp",
     durationSec: 10,
+    displayTarget: "all",
     active: true,
   },
   {
@@ -36,6 +45,7 @@ const INITIAL_ADS: KioskAd[] = [
     mediaType: "video",
     mediaUrl: "https://www.w3schools.com/html/mov_bbb.mp4",
     durationSec: 15,
+    displayTarget: "all",
     active: true,
   },
 ];
@@ -49,7 +59,6 @@ export default function KioskManagementPage() {
     toggleKioskDevice,
     updateKioskConfig,
     toggleTvDevice,
-    updateTvConfig,
   } = useClinicStore();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("kiosk");
@@ -61,6 +70,7 @@ export default function KioskManagementPage() {
   const [adMediaType, setAdMediaType] = useState<AdMediaType>("image");
   const [adMediaUrl, setAdMediaUrl] = useState("");
   const [adDuration, setAdDuration] = useState(10);
+  const [adDisplayTarget, setAdDisplayTarget] = useState<AdDisplayTarget>("all");
   const [selectedAdId, setSelectedAdId] = useState<string>("ad-1");
 
   function showToast(message: string) {
@@ -101,6 +111,7 @@ export default function KioskManagementPage() {
       mediaType: adMediaType,
       mediaUrl: adMediaUrl.trim(),
       durationSec: Math.max(3, Number(adDuration) || 10),
+      displayTarget: adDisplayTarget,
       active: true,
     };
     setAds((prev) => [newAd, ...prev]);
@@ -108,6 +119,7 @@ export default function KioskManagementPage() {
     setAdTitle("");
     setAdMediaUrl("");
     setAdDuration(10);
+    setAdDisplayTarget("all");
     showToast(`Added "${newAd.title}" to advertisement playlist.`);
   }
 
@@ -225,102 +237,6 @@ export default function KioskManagementPage() {
                 ))}
               </div>
             </section>
-
-            <section className="bg-white rounded-2xl p-6 flex flex-col gap-4">
-              <h2 className="text-[18px] font-medium text-[#141418]">
-                Kiosk Screen & Ticket Configuration
-              </h2>
-
-              <div>
-                <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                  Welcome Headline
-                </label>
-                <input
-                  type="text"
-                  value={kioskConfig.headline}
-                  onChange={(e) => updateKioskConfig({ headline: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                {[
-                  {
-                    key: "enableWalkIn" as const,
-                    label: "Enable Walk-in Tokens",
-                  },
-                  {
-                    key: "enableAppointment" as const,
-                    label: "Enable Appointment Check-in",
-                  },
-                ].map((toggle) => (
-                  <label
-                    key={toggle.key}
-                    className="flex items-center justify-between p-3 rounded-xl bg-[#F7F7F8] cursor-pointer"
-                  >
-                    <span className="text-[13px] font-medium text-[#141418]">
-                      {toggle.label}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={kioskConfig[toggle.key]}
-                      onChange={(e) =>
-                        updateKioskConfig({ [toggle.key]: e.target.checked })
-                      }
-                      className="w-4 h-4 accent-[#DB2C66]"
-                    />
-                  </label>
-                ))}
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                  Ticket / Screen Footer Note
-                </label>
-                <input
-                  type="text"
-                  value={kioskConfig.footerNote}
-                  onChange={(e) => updateKioskConfig({ footerNote: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                    Ads Screen Text
-                  </label>
-                  <input
-                    type="text"
-                    value={kioskConfig.adsScreenText}
-                    onChange={(e) => updateKioskConfig({ adsScreenText: e.target.value })}
-                    placeholder="Enter promotional or ads message"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                    Ads Screen Layout
-                  </label>
-                  <select
-                    value={kioskConfig.adsLayoutMode}
-                    onChange={(e) =>
-                      updateKioskConfig({
-                        adsLayoutMode: e.target.value as KioskAdsLayoutMode,
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-                  >
-                    <option value="Split Screen">Split Screen</option>
-                    <option value="Side by Side">Side by Side</option>
-                    <option value="Bottom Banner">Bottom Banner</option>
-                    <option value="Full Screen">Full Screen (Idle)</option>
-                    <option value="Off">Off</option>
-                  </select>
-                </div>
-              </div>
-            </section>
           </div>
 
           {/* Kiosk Live Preview */}
@@ -374,88 +290,6 @@ export default function KioskManagementPage() {
                 ))}
               </div>
             </section>
-
-            <section className="bg-white rounded-2xl p-6 flex flex-col gap-4">
-              <h2 className="text-[18px] font-medium text-[#141418]">
-                TV Board Layout & Announcements
-              </h2>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                    Layout Mode
-                  </label>
-                  <select
-                    value={tvConfig.layoutMode}
-                    onChange={(e) =>
-                      updateTvConfig({ layoutMode: e.target.value as TvLayoutMode })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-                  >
-                    <option value="Split View">Split View (Now Serving + Up Next)</option>
-                    <option value="Stage-wise Board">Stage-wise Board</option>
-                    <option value="Doctor-wise Grid">Doctor-wise Grid</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                    Auto-Refresh Interval
-                  </label>
-                  <select
-                    value={tvConfig.refreshSeconds}
-                    onChange={(e) =>
-                      updateTvConfig({
-                        refreshSeconds: Number(e.target.value) as 5 | 10 | 15,
-                      })
-                    }
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-                  >
-                    <option value={5}>Every 5 seconds</option>
-                    <option value={10}>Every 10 seconds</option>
-                    <option value={15}>Every 15 seconds</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {[
-                  { key: "showRoomNumber" as const, label: "Show Room / Cabin Number" },
-                  { key: "showDoctorName" as const, label: "Show Doctor Name" },
-                  { key: "chimeEnabled" as const, label: "Play Chime on Token Call" },
-                  { key: "tickerEnabled" as const, label: "Show Bottom Ticker Banner" },
-                ].map((toggle) => (
-                  <label
-                    key={toggle.key}
-                    className="flex items-center justify-between p-3 rounded-xl bg-[#F7F7F8] cursor-pointer"
-                  >
-                    <span className="text-[13px] font-medium text-[#141418]">
-                      {toggle.label}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={tvConfig[toggle.key]}
-                      onChange={(e) =>
-                        updateTvConfig({ [toggle.key]: e.target.checked })
-                      }
-                      className="w-4 h-4 accent-[#DB2C66]"
-                    />
-                  </label>
-                ))}
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                  Announcement Ticker Text
-                </label>
-                <input
-                  type="text"
-                  value={tvConfig.tickerText}
-                  onChange={(e) => updateTvConfig({ tickerText: e.target.value })}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-                />
-              </div>
-            </section>
           </div>
 
           {/* TV Live Preview */}
@@ -503,21 +337,7 @@ export default function KioskManagementPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                      Media URL or Upload File
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="https://... or choose a file below"
-                      value={adMediaUrl}
-                      onChange={(e) => setAdMediaUrl(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-                    />
-                  </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
                       Duration (sec)
@@ -531,6 +351,37 @@ export default function KioskManagementPage() {
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] tabular-nums focus:outline-none focus:border-[#DB2C66]"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                      Display Screen
+                    </label>
+                    <select
+                      value={adDisplayTarget}
+                      onChange={(e) =>
+                        setAdDisplayTarget(e.target.value as AdDisplayTarget)
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                    >
+                      <option value="all">All</option>
+                      <option value="kiosk">Kiosk</option>
+                      <option value="reception">Reception</option>
+                      <option value="doctor">Doctor</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                    Ads Screen Text
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={kioskConfig.adsScreenText}
+                    onChange={(e) => updateKioskConfig({ adsScreenText: e.target.value })}
+                    placeholder="Enter promotional or ads message"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66] resize-y"
+                  />
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
@@ -596,7 +447,8 @@ export default function KioskManagementPage() {
                             {ad.title}
                           </div>
                           <div className="text-[12px] text-[#71717A] capitalize">
-                            {ad.mediaType} • {ad.durationSec}s
+                            {ad.mediaType} • {ad.durationSec}s •{" "}
+                            {AD_DISPLAY_LABELS[ad.displayTarget]}
                           </div>
                         </div>
                       </div>

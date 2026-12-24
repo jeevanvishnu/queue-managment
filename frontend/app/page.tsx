@@ -2,11 +2,25 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { useClinicStore } from "@/components/ClinicProvider";
 import { TokenItem, VisitType } from "@/lib/types";
 
 type PortalStep = "entry" | "otp" | "ticket";
+
+const AD_SLIDES = [
+  {
+    src: "/ads/ad-1.svg",
+    alt: "Comprehensive Health Checkup - AED 299 Only",
+  },
+  {
+    src: "/ads/ad-2.svg",
+    alt: "Dental and Pediatric Walk-In Clinic",
+  },
+  {
+    src: "/ads/ad-3.svg",
+    alt: "Fast Lab Results and In-House Pharmacy",
+  },
+];
 
 function maskMobile(mobile: string): string {
   const trimmed = mobile.trim();
@@ -24,7 +38,15 @@ export default function PatientPortalPage() {
   const [resendSeconds, setResendSeconds] = useState(30);
   const [error, setError] = useState<string | null>(null);
   const [issuedToken, setIssuedToken] = useState<TokenItem | null>(null);
+  const [activeAdIndex, setActiveAdIndex] = useState(0);
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    const adTimer = setInterval(() => {
+      setActiveAdIndex((prev) => (prev + 1) % AD_SLIDES.length);
+    }, 5000);
+    return () => clearInterval(adTimer);
+  }, []);
 
   useEffect(() => {
     if (step !== "otp" || resendSeconds <= 0) return;
@@ -102,8 +124,10 @@ export default function PatientPortalPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F7F8] flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-[420px] bg-white rounded-2xl p-6 sm:p-7">
+    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-2 bg-white">
+      {/* Left Side: Queue Token Portal */}
+      <section className="bg-[#F7F7F8] border-b-2 lg:border-b-0 lg:border-r-2 border-black flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-[420px] bg-white rounded-2xl p-6 sm:p-7">
         {/* Centered Clinic Logo */}
         <div className="flex flex-col items-center text-center mb-5">
           <Image
@@ -362,33 +386,51 @@ export default function PatientPortalPage() {
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </section>
 
-      {/* Subtle Staff Portal Links */}
-      <nav
-        aria-label="Staff Portals"
-        className="mt-5 flex items-center gap-4 text-[12px] text-[#71717A] print:hidden"
+      {/* Right Side: Ads Running on Black Background */}
+      <aside
+        aria-label="Clinic Promotions"
+        className="print:hidden bg-black min-h-[360px] lg:min-h-screen flex items-center justify-center p-6"
       >
-        <Link href="/reception" className="hover:text-[#141418]">
-          Reception
-        </Link>
-        <span>•</span>
-        <Link href="/vitals" className="hover:text-[#141418]">
-          Vital Signs
-        </Link>
-        <span>•</span>
-        <Link href="/doctor" className="hover:text-[#141418]">
-          Doctor
-        </Link>
-        <span>•</span>
-        <Link href="/admin" className="hover:text-[#141418]">
-          Admin
-        </Link>
-        <span>•</span>
-        <Link href="/login" className="hover:text-[#141418]">
-          Sign in
-        </Link>
-      </nav>
+        <div className="relative w-full max-w-[640px] aspect-[4/3] bg-white rounded-xl overflow-hidden shadow-2xl">
+          {AD_SLIDES.map((slide, idx) => (
+            <div
+              key={slide.src}
+              className={`absolute inset-0 transition-opacity duration-700 ${
+                idx === activeAdIndex ? "opacity-100" : "opacity-0 pointer-events-none"
+              }`}
+            >
+              <Image
+                src={slide.src}
+                alt={slide.alt}
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="object-cover"
+                priority={idx === 0}
+              />
+            </div>
+          ))}
+
+          {/* Slide Indicators */}
+          <div className="absolute bottom-4 right-5 flex items-center gap-2 z-10">
+            {AD_SLIDES.map((slide, idx) => (
+              <button
+                key={slide.src}
+                type="button"
+                aria-label={`Show ad ${idx + 1}`}
+                onClick={() => setActiveAdIndex(idx)}
+                className={`h-2 rounded-full transition-all ${
+                  idx === activeAdIndex
+                    ? "w-6 bg-white"
+                    : "w-2 bg-white/45 hover:bg-white/75"
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }

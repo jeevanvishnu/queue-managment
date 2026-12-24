@@ -1,158 +1,155 @@
 "use client";
 
-import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
 import { TvConfig } from "@/lib/types";
 
 interface TvPreviewCardProps {
   config: TvConfig;
 }
 
-const SAMPLE_CALLS = [
-  { token: "A-021", doctor: "Dr. Priya Nair", room: "Room 204", wait: "Now" },
-  { token: "W-099", doctor: "Vitals Bay 1", room: "Bay 1", wait: "Now" },
-  { token: "A-019", doctor: "Dr. Ahmed Al-Mansoor", room: "Room 201", wait: "4 min" },
-  { token: "W-101", doctor: "Reception Desk 1", room: "Desk 1", wait: "6 min" },
-];
+type TvScreenMode = "reception" | "doctor";
+
+const TV_VIRTUAL_WIDTH = 1280;
+const TV_VIRTUAL_HEIGHT = 720;
 
 export function TvPreviewCard({ config }: TvPreviewCardProps) {
+  void config;
+  const [activeScreen, setActiveScreen] = useState<TvScreenMode>("reception");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [scale, setScale] = useState(0.36);
+  const viewportRef = useRef<HTMLDivElement>(null);
+
+  const previewPath =
+    activeScreen === "reception" ? "/reception-token" : "/doctor-token";
+
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const updateScale = () => {
+      const width = el.clientWidth;
+      if (width > 0) {
+        setScale(width / TV_VIRTUAL_WIDTH);
+      }
+    };
+
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="bg-white rounded-2xl p-6 flex flex-col">
-      <div className="flex items-center justify-between mb-4">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-2 mb-4">
         <div>
-          <h3 className="text-[15px] font-medium text-[#141418]">
-            TV Display Preview (16:9)
-          </h3>
-          <p className="text-[12px] text-[#71717A]">
-            Mode: {config.layoutMode} • Sync {config.refreshSeconds}s
-          </p>
-        </div>
-        <span className="px-2.5 py-1 rounded-md bg-[#FDF2F6] text-[#BE1F54] text-[12px] font-medium">
-          {config.chimeEnabled ? "Chime On" : "Muted"}
-        </span>
-      </div>
-
-      {/* Simulated 16:9 TV Screen */}
-      <div className="rounded-2xl bg-[#F7F7F8] border border-[#E4E4E7] p-4 flex flex-col justify-between min-h-[290px]">
-        <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
-          <div className="flex items-center gap-2.5">
-            <Image
-              src="/logo.webp"
-              alt="Starcare Medical Centre"
-              width={86}
-              height={36}
-              className="h-6 w-auto object-contain object-left"
-            />
-            <span className="w-2 h-2 rounded-full bg-[#0D9488]" />
-            <span className="text-[13px] font-medium text-[#141418]">
-              Now Serving
+          <div className="flex items-center gap-2">
+            <h3 className="text-[15px] font-medium text-[#141418]">
+              TV Display Preview
+            </h3>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#059669] text-[11px] font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
+              Live 16:9
             </span>
           </div>
-          <span className="font-mono text-[12px] text-[#71717A] tabular-nums">
-            10:34 AM
-          </span>
+          <p className="text-[12px] text-[#71717A] mt-0.5">
+            Waiting-room screen •{" "}
+            <span className="font-mono text-[#52525B]">{previewPath}</span>
+          </p>
         </div>
 
-        {config.layoutMode === "Split View" && (
-          <div className="grid grid-cols-12 gap-3 my-4 flex-1">
-            <div className="col-span-5 bg-[#DB2C66] text-white rounded-xl p-4 flex flex-col justify-between">
-              <span className="text-[11px] uppercase tracking-wider text-white/80">
-                Now Calling
-              </span>
-              <div className="font-mono text-[32px] font-semibold tabular-nums leading-none my-2">
-                A-021
-              </div>
-              <div className="text-[12px] text-white/90">
-                {config.showRoomNumber && <div>Room 204</div>}
-                {config.showDoctorName && (
-                  <div className="text-white/75 text-[11px]">Dr. Priya Nair</div>
-                )}
-              </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setReloadKey((k) => k + 1)}
+            className="px-2.5 py-1 rounded-md bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#3F3F46] text-[12px] font-medium transition-colors"
+            title="Reload live TV screen"
+          >
+            Reload
+          </button>
+          <a
+            href={previewPath}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-2.5 py-1 rounded-md bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#3F3F46] text-[12px] font-medium transition-colors"
+            title="Open live TV page in new tab"
+          >
+            Open ↗
+          </a>
+        </div>
+      </div>
+
+      {/* Reception / Doctor Segmented Toggle */}
+      <div className="grid grid-cols-2 p-1 bg-[#F4F4F5] rounded-xl mb-5 gap-1">
+        {(
+          [
+            { id: "reception", label: "Reception TV" },
+            { id: "doctor", label: "Doctor TV" },
+          ] as const
+        ).map((mode) => (
+          <button
+            key={mode.id}
+            type="button"
+            onClick={() => setActiveScreen(mode.id)}
+            className={`px-3 py-2 rounded-lg text-[13px] font-medium transition-all ${
+              activeScreen === mode.id
+                ? "bg-[#141418] text-white shadow-sm"
+                : "text-[#52525B] hover:text-[#141418]"
+            }`}
+          >
+            {mode.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Widescreen TV Hardware Frame */}
+      <div className="flex flex-col items-center">
+        <div className="w-full rounded-[22px] bg-[#18181B] p-3 shadow-[0_20px_45px_-15px_rgba(20,20,24,0.4)] border border-[#27272A]">
+          {/* Top Bezel Sensor Bar */}
+          <div className="flex items-center justify-center gap-2 pb-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#3F3F46]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[#27272A] ring-1 ring-[#3F3F46] flex items-center justify-center">
+              <span className="w-1 h-1 rounded-full bg-[#52525B]" />
+            </span>
+            <span
+              className="w-1.5 h-1.5 rounded-full bg-[#10B981]"
+              title="TV Display Online"
+            />
+          </div>
+
+          {/* Scaled 16:9 Live TV Viewport (no scrollbars, full desktop TV layout) */}
+          <div
+            ref={viewportRef}
+            className="w-full aspect-video rounded-[12px] overflow-hidden bg-white border border-[#27272A] relative"
+          >
+            <div
+              className="origin-top-left"
+              style={{
+                width: TV_VIRTUAL_WIDTH,
+                height: TV_VIRTUAL_HEIGHT,
+                transform: `scale(${scale})`,
+              }}
+            >
+              <iframe
+                key={`${activeScreen}-${reloadKey}`}
+                src={previewPath}
+                title={`Live ${activeScreen === "reception" ? "Reception" : "Doctor"} Token TV Screen`}
+                scrolling="no"
+                className="w-[1280px] h-[720px] border-0 bg-white overflow-hidden"
+              />
             </div>
-
-            <div className="col-span-7 bg-white rounded-xl p-3 flex flex-col justify-between">
-              <div className="text-[11px] font-medium text-[#71717A] uppercase mb-2">
-                Up Next
-              </div>
-              <div className="flex flex-col gap-2">
-                {SAMPLE_CALLS.slice(1).map((item) => (
-                  <div
-                    key={item.token}
-                    className="flex items-center justify-between text-[12px] py-1 border-b border-[#F1F1F4] last:border-0"
-                  >
-                    <span className="font-mono font-medium text-[#141418] tabular-nums">
-                      {item.token}
-                    </span>
-                    {config.showDoctorName && (
-                      <span className="text-[#52525B] truncate mx-2">
-                        {item.doctor}
-                      </span>
-                    )}
-                    <span className="text-[#0F766E] font-medium tabular-nums">
-                      {config.showRoomNumber ? item.room : item.wait}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
-        )}
 
-        {config.layoutMode === "Stage-wise Board" && (
-          <div className="grid grid-cols-3 gap-2.5 my-4 flex-1">
-            {["Reception", "Vital Signs", "Doctors"].map((stage, idx) => (
-              <div key={stage} className="bg-white rounded-xl p-3">
-                <div className="text-[11px] font-medium text-[#71717A] mb-2">
-                  {stage}
-                </div>
-                <div className="font-mono text-[20px] font-medium text-[#141418] tabular-nums">
-                  {SAMPLE_CALLS[idx]?.token}
-                </div>
-                {config.showRoomNumber && (
-                  <div className="text-[11px] text-[#0F766E] mt-1">
-                    {SAMPLE_CALLS[idx]?.room}
-                  </div>
-                )}
-              </div>
-            ))}
+          {/* Bottom Bezel Bar */}
+          <div className="flex items-center justify-center gap-2 pt-2">
+            <span className="w-12 h-1 rounded-full bg-[#3F3F46]" />
           </div>
-        )}
+        </div>
 
-        {config.layoutMode === "Doctor-wise Grid" && (
-          <div className="grid grid-cols-2 gap-2.5 my-4 flex-1">
-            {SAMPLE_CALLS.map((item) => (
-              <div key={item.token} className="bg-white rounded-xl p-3 flex items-center justify-between">
-                <div>
-                  <div className="font-mono text-[16px] font-semibold text-[#DB2C66] tabular-nums">
-                    {item.token}
-                  </div>
-                  {config.showDoctorName && (
-                    <div className="text-[11px] text-[#52525B] truncate max-w-[110px]">
-                      {item.doctor}
-                    </div>
-                  )}
-                </div>
-                <div className="text-right">
-                  {config.showRoomNumber && (
-                    <div className="text-[11px] font-medium text-[#141418]">
-                      {item.room}
-                    </div>
-                  )}
-                  {config.showWaitEstimate && (
-                    <div className="text-[10px] text-[#0F766E] tabular-nums">
-                      {item.wait}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {config.tickerEnabled && (
-          <div className="bg-[#141418] text-white rounded-lg px-3 py-2 text-[11px] truncate">
-            {config.tickerText}
-          </div>
-        )}
+        {/* TV Stand Neck & Base */}
+        <div className="w-24 h-4 bg-gradient-to-b from-[#27272A] to-[#18181B] border-x border-[#3F3F46]" />
+        <div className="w-44 h-2.5 rounded-full bg-[#18181B] shadow-md" />
       </div>
     </div>
   );

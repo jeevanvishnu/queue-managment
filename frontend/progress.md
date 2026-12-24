@@ -15,7 +15,11 @@
 12. Doctor First & Last Name Split (`DoctorProfile.firstName` & `lastName` in `lib/types.ts`, `formatDoctorName` helper, `doctorsSlice.ts`, `DoctorModal.tsx`, `app/admin/doctors/page.tsx`, `app/doctor/page.tsx`, `app/reception/page.tsx`, `app/vitals/page.tsx`)
 
 ## Next
-1. Public Patient Portal (`app/page.tsx`) and Kiosk & TV Management (`app/admin/kiosk/page.tsx`) remain on mock state (no public/OTP endpoints in backend; Kiosk & TV deferred in `backend/spec.md` §6).
+1. **Slice 1 — Admin Kiosk & TV Display Settings (`app/admin/kiosk/page.tsx`):** Remove mock device lists (`name`/`location` and `id`/`name`/`zone`); wire Self-Service Kiosk ON/OFF toggle + `kioskOfflineMessage` (`GET /api/admin/kiosk`, `PUT /api/admin/kiosk/config`) and TV Waiting-Room Display ON/OFF toggles (`tvDisplayEnabled`, `receptionTvEnabled`, `doctorTvEnabled`) + `tvOfflineMessage` (`GET /api/admin/tv`, `PUT /api/admin/tv/config`).
+2. **Slice 2 — Admin Ads Management & Cloudinary Upload (`app/admin/kiosk/page.tsx`):** Replace local `URL.createObjectURL` and `mediaUrl` with Cloudinary upload (`POST /api/admin/ads/upload` returning `cloudinaryUrl` & `cloudinaryPublicId`), and wire `GET /api/admin/ads`, `POST /api/admin/ads`, `PATCH /api/admin/ads/:id` (Edit), `PATCH /api/admin/ads/:id/status` (Active/Inactive), and `DELETE /api/admin/ads/:id` with `title`, `mediaType`, `durationSec`, `displayTarget`, and `adText`.
+3. **Slice 3 — Public Self-Service Kiosk Screen (`app/page.tsx`):** Wire `/` to `GET /api/display/kiosk` and `POST /api/display/kiosk/tokens`; render `kioskOfflineMessage` (never `404`) when `displayEnabled === false`, and play active `'all'`/`'kiosk'` Cloudinary ads.
+4. **Slice 4 — Public TV Waiting-Room Screens (`app/reception-token/page.tsx`, `app/doctor-token/page.tsx`):** Wire `/reception-token` (`GET /api/display/tv/reception`) and `/doctor-token` (`GET /api/display/tv/doctor`); render `tvOfflineMessage` (never `404`) when `displayEnabled === false`, and display live queue rows with active Cloudinary ads.
+5. **Slice 5 — Real-Time Display WebSocket Sync (`lib/wsClient.ts`, `realtimeSlice.ts`):** Handle `kiosk:config_updated`, `tv:config_updated`, and `ads:updated` WebSocket events so `/`, `/reception-token`, `/doctor-token`, and `/admin/kiosk` update live without page reload.
 
 ## Decisions made
 - Added `params` query builder, `setUnauthorizedHandler` (401 hook), and `getApiErrorMessage` to `lib/apiClient.ts`.

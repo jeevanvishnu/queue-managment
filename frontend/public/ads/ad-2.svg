@@ -1,0 +1,26 @@
+<svg width="960" height="720" viewBox="0 0 960 720" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="960" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="55%" stop-color="#0F3B3A"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <radialGradient id="glow2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(760 180) rotate(135) scale(400)">
+      <stop stop-color="#5EEAD4" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#5EEAD4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="960" height="720" rx="24" fill="url(#bg2)"/>
+  <rect width="960" height="720" rx="24" fill="url(#glow2)"/>
+  <circle cx="780" cy="520" r="180" fill="#FFFFFF" fill-opacity="0.06"/>
+  <circle cx="780" cy="520" r="110" fill="#FFFFFF" fill-opacity="0.09"/>
+  <rect x="64" y="68" width="240" height="38" rx="19" fill="#FFFFFF" fill-opacity="0.14"/>
+  <text x="184" y="92" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" letter-spacing="1.2">SPECIALIST CARE</text>
+  <text x="64" y="210" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="700">Dental &amp; Pediatric</text>
+  <text x="64" y="274" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="700">Walk-In Clinic</text>
+  <text x="64" y="340" fill="#E2E8F0" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="400">Experienced specialists available 7 days a week</text>
+  <text x="64" y="374" fill="#E2E8F0" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="400">from 8:00 AM to 10:00 PM.</text>
+  <rect x="64" y="446" width="280" height="62" rx="14" fill="#FFFFFF"/>
+  <text x="204" y="484" text-anchor="middle" fill="#0F766E" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">Book Same-Day Slot</text>
+  <text x="64" y="646" fill="#CBD5E1" font-family="system-ui, -apple-system, sans-serif" font-size="16">Metro Starcare, Dubai • Dummy Ad Banner 2</text>
+</svg>
