@@ -1,36 +1,46 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { AdminShell } from "@/components/AdminShell";
-
-interface PatientDetail {
-  id: string;
-  name: string;
-  phone: string;
-  visits: number;
-}
-
-const INITIAL_PATIENTS: PatientDetail[] = [
-  { id: "pat-1", name: "Amina Al-Mansoor", phone: "+971 50 482 1930", visits: 4 },
-  { id: "pat-2", name: "Rahul Nair", phone: "+971 55 319 8421", visits: 2 },
-  { id: "pat-3", name: "Sarah Jenkins", phone: "+971 52 774 0192", visits: 7 },
-  { id: "pat-4", name: "Omar Farooq", phone: "+971 56 903 4418", visits: 1 },
-  { id: "pat-5", name: "Priya Menon", phone: "+971 58 214 6670", visits: 5 },
-];
+import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
+import {
+  deletePatient,
+  fetchPatients,
+  updatePatient,
+} from "@/lib/store/slices/patientsSlice";
+import type { PatientRecord } from "@/lib/types";
 
 export default function PatientDetailsPage() {
-  const [patients, setPatients] = useState<PatientDetail[]>(INITIAL_PATIENTS);
+  const dispatch = useAppDispatch();
+  const { patients, totalCount, loading, saving, deletingId } = useAppSelector(
+    (state) => state.patients,
+  );
+  const patientsVersion = useAppSelector(
+    (state) => state.realtime.patientsVersion,
+  );
+
   const [patientSearch, setPatientSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [editingPatientId, setEditingPatientId] = useState<string | null>(null);
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
   const [patientVisits, setPatientVisits] = useState(1);
-  const [savedToast, setSavedToast] = useState<string | null>(null);
 
-  function showToast(message: string) {
-    setSavedToast(message);
-    setTimeout(() => setSavedToast(null), 3000);
-  }
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(patientSearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [patientSearch]);
+
+  useEffect(() => {
+    void dispatch(fetchPatients(debouncedSearch))
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+  }, [dispatch, debouncedSearch, patientsVersion]);
 
   function resetPatientForm() {
     setEditingPatientId(null);
@@ -39,65 +49,62 @@ export default function PatientDetailsPage() {
     setPatientVisits(1);
   }
 
-  function handleEditPatient(patient: PatientDetail) {
+  function handleEditPatient(patient: PatientRecord) {
     setEditingPatientId(patient.id);
-    setPatientName(patient.name);
+    setPatientName(patient.patientName);
     setPatientPhone(patient.phone);
-    setPatientVisits(patient.visits);
+    setPatientVisits(patient.visitCount);
   }
 
-  function handleSavePatient(e: FormEvent) {
+  async function handleSavePatient(e: FormEvent) {
     e.preventDefault();
-    if (!editingPatientId || !patientName.trim() || !patientPhone.trim()) return;
+    if (!editingPatientId || !patientName.trim() || !patientPhone.trim()) {
+      return;
+    }
 
-    setPatients((prev) =>
-      prev.map((p) =>
-        p.id === editingPatientId
-          ? {
-              ...p,
-              name: patientName.trim(),
-              phone: patientPhone.trim(),
-              visits: Math.max(0, Number(patientVisits) || 0),
-            }
-          : p
-      )
-    );
-    showToast(`Updated patient "${patientName.trim()}".`);
-    resetPatientForm();
-  }
+    const promise = dispatch(
+      updatePatient({
+        id: editingPatientId,
+        payload: {
+          patientName: patientName.trim(),
+          phone: patientPhone.trim(),
+          visitCount: Math.max(0, Math.floor(Number(patientVisits) || 0)),
+        },
+      }),
+    ).unwrap();
 
-  function handleDeletePatient(id: string) {
-    setPatients((prev) => prev.filter((p) => p.id !== id));
-    if (editingPatientId === id) {
+    toast.promise(promise, {
+      loading: "Saving patient details...",
+      success: (updated) => `Updated patient "${updated.patientName}"`,
+      error: (err: string) => err,
+    });
+
+    const result = await promise.catch(() => null);
+    if (result) {
       resetPatientForm();
     }
-    showToast("Patient record deleted.");
   }
 
-  const filteredPatients = patients.filter(
-    (p) =>
-      p.name.toLowerCase().includes(patientSearch.toLowerCase()) ||
-      p.phone.toLowerCase().includes(patientSearch.toLowerCase())
-  );
+  async function handleDeletePatient(id: string) {
+    const promise = dispatch(deletePatient(id)).unwrap();
+
+    toast.promise(promise, {
+      loading: "Deleting patient record...",
+      success: "Patient record deleted",
+      error: (err: string) => err,
+    });
+
+    const result = await promise.catch(() => null);
+    if (result && editingPatientId === id) {
+      resetPatientForm();
+    }
+  }
 
   return (
     <AdminShell
       title="Patient Details"
       subtitle="Manage patient names, phone numbers, and visit counts"
     >
-      {savedToast && (
-        <div className="mb-4 px-4 py-3 rounded-xl bg-[#F0FDFA] text-[#0F766E] text-[13px] font-medium flex items-center justify-between">
-          <span>{savedToast}</span>
-          <button
-            type="button"
-            onClick={() => setSavedToast(null)}
-            className="text-xs underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Patient Directory Table */}
         <div
@@ -108,7 +115,7 @@ export default function PatientDetailsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-[18px] font-medium text-[#141418]">
-                Registered Patients ({filteredPatients.length})
+                Registered Patients ({totalCount})
               </h2>
               <p className="text-[12px] text-[#71717A]">
                 Search, edit, or remove patient visit records
@@ -124,7 +131,11 @@ export default function PatientDetailsPage() {
             />
           </div>
 
-          {filteredPatients.length === 0 ? (
+          {loading && patients.length === 0 ? (
+            <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
+              Loading patient records...
+            </div>
+          ) : patients.length === 0 ? (
             <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
               No matching patient records found.
             </div>
@@ -140,39 +151,45 @@ export default function PatientDetailsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F4F4F5] text-[14px]">
-                  {filteredPatients.map((patient) => (
-                    <tr key={patient.id} className="hover:bg-[#F7F7F8]/60">
-                      <td className="py-3 pr-4 font-medium text-[#141418]">
-                        {patient.name}
-                      </td>
-                      <td className="py-3 pr-4 text-[#52525B] tabular-nums">
-                        {patient.phone}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span className="px-2.5 py-1 rounded-md bg-[#F0FDFA] text-[#0F766E] text-[12px] font-medium tabular-nums">
-                          {patient.visits} {patient.visits === 1 ? "visit" : "visits"}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleEditPatient(patient)}
-                            className="px-2.5 py-1.5 rounded-lg bg-[#F7F7F8] hover:bg-[#E4E4E7]/70 text-[12px] font-medium text-[#141418]"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePatient(patient.id)}
-                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#DC2626] text-[12px] font-medium text-[#DC2626]"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {patients.map((patient) => {
+                    const isDeleting = deletingId === patient.id;
+                    return (
+                      <tr key={patient.id} className="hover:bg-[#F7F7F8]/60">
+                        <td className="py-3 pr-4 font-medium text-[#141418]">
+                          {patient.patientName}
+                        </td>
+                        <td className="py-3 pr-4 text-[#52525B] tabular-nums">
+                          {patient.phone}
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span className="px-2.5 py-1 rounded-md bg-[#F0FDFA] text-[#0F766E] text-[12px] font-medium tabular-nums">
+                            {patient.visitCount}{" "}
+                            {patient.visitCount === 1 ? "visit" : "visits"}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isDeleting || saving}
+                              onClick={() => handleEditPatient(patient)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#F7F7F8] hover:bg-[#E4E4E7]/70 disabled:opacity-50 text-[12px] font-medium text-[#141418]"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeleting || saving}
+                              onClick={() => handleDeletePatient(patient.id)}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#DC2626] disabled:opacity-50 text-[12px] font-medium text-[#DC2626]"
+                            >
+                              {isDeleting ? "Deleting..." : "Delete"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -194,6 +211,7 @@ export default function PatientDetailsPage() {
                 <input
                   type="text"
                   required
+                  disabled={saving}
                   placeholder="Full name"
                   value={patientName}
                   onChange={(e) => setPatientName(e.target.value)}
@@ -208,6 +226,7 @@ export default function PatientDetailsPage() {
                 <input
                   type="text"
                   required
+                  disabled={saving}
                   placeholder="+971 50 000 0000"
                   value={patientPhone}
                   onChange={(e) => setPatientPhone(e.target.value)}
@@ -223,6 +242,7 @@ export default function PatientDetailsPage() {
                   type="number"
                   min={0}
                   required
+                  disabled={saving}
                   value={patientVisits}
                   onChange={(e) => setPatientVisits(Number(e.target.value))}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] tabular-nums focus:outline-none focus:border-[#DB2C66]"
@@ -232,14 +252,16 @@ export default function PatientDetailsPage() {
               <div className="flex items-center gap-2 pt-1">
                 <button
                   type="submit"
-                  className="flex-1 px-4 py-2.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press"
+                  disabled={saving}
+                  className="flex-1 px-4 py-2.5 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[13px] font-medium tactile-press"
                 >
-                  Save Changes
+                  {saving ? "Saving..." : "Save Changes"}
                 </button>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={resetPatientForm}
-                  className="px-4 py-2.5 rounded-lg bg-[#F7F7F8] hover:bg-[#E4E4E7] text-[#141418] text-[13px] font-medium"
+                  className="px-4 py-2.5 rounded-lg bg-[#F7F7F8] hover:bg-[#E4E4E7] disabled:opacity-50 text-[#141418] text-[13px] font-medium"
                 >
                   Cancel
                 </button>

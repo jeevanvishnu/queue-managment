@@ -1,6 +1,6 @@
+import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Ad } from "../models/adModel.js";
-import type { DisplaySettings } from "../models/displaySettingsModel.js";
 import type { Token, VisitType } from "../models/tokenModel.js";
 import { findActiveAdsForTargets } from "../repositories/adRepository.js";
 import {
@@ -10,7 +10,13 @@ import {
   findPublicReceptionTvRows,
 } from "../repositories/displayRepository.js";
 import { getOrCreateDisplaySettings } from "../repositories/displaySettingsRepository.js";
-import { createNewReceptionToken } from "./tokenService.js";
+import {
+  createPatient,
+  findPatientByNameAndPhone,
+  incrementPatientVisit,
+} from "../repositories/patientRepository.js";
+import { issueKioskOtp, normalizePhone, verifyKioskOtp } from "./otpService.js";
+import { createNewKioskToken } from "./tokenService.js";
 
 export interface PublicKioskDisplayDto {
   displayEnabled: boolean;
@@ -23,6 +29,24 @@ export interface CreatePublicKioskTokenInput {
   mobile?: string | null;
   visitType?: VisitType;
 }
+
+export interface VerifyPublicKioskOtpInput {
+  patientName: string;
+  mobile: string;
+  visitType?: VisitType;
+  otp: string;
+}
+
+export type PublicKioskTokenResponse =
+  | {
+      requiresOtp: true;
+      otp: string;
+      expiresInSeconds: number;
+    }
+  | {
+      requiresOtp: false;
+      token: Token;
+    };
 
 /**
  * Returns public self-service kiosk configuration, offline message, and active kiosk ads.
@@ -100,22 +124,106 @@ export async function getPublicDoctorTvDisplay(): Promise<PublicDoctorTvDisplayD
 }
 
 /**
- * Issues a public self-service reception token when the kiosk display is enabled.
+ * Ensures the self-service kiosk display is currently enabled.
  */
-export async function createPublicKioskToken(
-  input: CreatePublicKioskTokenInput,
-): Promise<Token> {
+async function assertKioskEnabled(): Promise<void> {
   const settings = await getOrCreateDisplaySettings();
-
   if (!settings.kioskDisplayEnabled) {
     throw new AppError(403, settings.kioskOfflineMessage);
   }
+}
+
+/**
+ * Issues a public self-service kiosk token (`KS01`, ...) or sends a 4-digit OTP for first-time mobile entries.
+ */
+export async function createPublicKioskToken(
+  input: CreatePublicKioskTokenInput,
+): Promise<PublicKioskTokenResponse> {
+  await assertKioskEnabled();
 
   const visitType: VisitType = input.visitType ?? "Walk-in";
+  const trimmedName = input.patientName.trim();
+  const normalizedMobile = input.mobile?.trim()
+    ? normalizePhone(input.mobile)
+    : null;
 
-  return createNewReceptionToken({
-    patientName: input.patientName,
-    comments: input.mobile ?? null,
+  if (!normalizedMobile) {
+    const token = await createNewKioskToken({
+      patientName: trimmedName,
+      comments: null,
+      visitType,
+    });
+    return { requiresOtp: false, token };
+  }
+
+  const existingPatient = await findPatientByNameAndPhone(
+    trimmedName,
+    normalizedMobile,
+  );
+
+  if (existingPatient) {
+    await incrementPatientVisit(existingPatient.id);
+    broadcastEvent("patients:updated", {
+      action: "visit_incremented",
+      patientId: existingPatient.id,
+    });
+
+    const token = await createNewKioskToken({
+      patientName: trimmedName,
+      comments: normalizedMobile,
+      visitType,
+      patientId: existingPatient.id,
+    });
+    return { requiresOtp: false, token };
+  }
+
+  const otpResult = await issueKioskOtp(trimmedName, normalizedMobile);
+  return {
+    requiresOtp: true,
+    otp: otpResult.otp,
+    expiresInSeconds: otpResult.expiresInSeconds,
+  };
+}
+
+/**
+ * Verifies a 4-digit kiosk OTP, registers the patient, and issues a `KS` token.
+ */
+export async function verifyPublicKioskTokenOtp(
+  input: VerifyPublicKioskOtpInput,
+): Promise<PublicKioskTokenResponse> {
+  await assertKioskEnabled();
+
+  const visitType: VisitType = input.visitType ?? "Walk-in";
+  const trimmedName = input.patientName.trim();
+  const normalizedMobile = normalizePhone(input.mobile);
+
+  await verifyKioskOtp(trimmedName, normalizedMobile, input.otp);
+
+  let patient = await findPatientByNameAndPhone(trimmedName, normalizedMobile);
+  if (patient) {
+    await incrementPatientVisit(patient.id);
+    broadcastEvent("patients:updated", {
+      action: "visit_incremented",
+      patientId: patient.id,
+    });
+  } else {
+    patient = await createPatient({
+      patientName: trimmedName,
+      phone: normalizedMobile,
+      visitCount: 1,
+    });
+    broadcastEvent("patients:updated", {
+      action: "registered",
+      patientId: patient.id,
+    });
+  }
+
+  const token = await createNewKioskToken({
+    patientName: trimmedName,
+    comments: normalizedMobile,
     visitType,
+    patientId: patient.id,
   });
+
+  return { requiresOtp: false, token };
 }

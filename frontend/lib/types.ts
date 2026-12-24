@@ -169,6 +169,24 @@ export interface IssuePublicKioskTokenPayload {
   visitType?: VisitType;
 }
 
+export interface VerifyPublicKioskOtpPayload {
+  patientName: string;
+  mobile: string;
+  visitType?: VisitType;
+  otp: string;
+}
+
+export type PublicKioskTokenResponse =
+  | {
+      requiresOtp: true;
+      otp: string;
+      expiresInSeconds: number;
+    }
+  | {
+      requiresOtp: false;
+      token: TokenItem;
+    };
+
 export interface PublicReceptionTvRow {
   id: string;
   tokenNumber: string;
@@ -196,4 +214,25 @@ export interface PublicDoctorTvDisplayPayload {
   offlineMessage: string;
   rows: PublicDoctorTvRow[];
   ads: AdItem[];
+}
+
+export interface PatientRecord {
+  id: string;
+  patientName: string;
+  phone: string;
+  visitCount: number;
+  lastVisitAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PatientsListPayload {
+  totalCount: number;
+  patients: PatientRecord[];
+}
+
+export interface UpdatePatientPayload {
+  patientName?: string;
+  phone?: string;
+  visitCount?: number;
 }

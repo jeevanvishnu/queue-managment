@@ -55,6 +55,11 @@ export interface AdsUpdatedEventPayload {
   adId: string;
 }
 
+export interface PatientsUpdatedEventPayload {
+  action: "registered" | "visit_incremented" | "updated" | "deleted";
+  patientId: string;
+}
+
 export interface WebSocketEventPayloads {
   "token:created": TokenEventPayload;
   "token:stage_changed": TokenEventPayload;
@@ -69,6 +74,7 @@ export interface WebSocketEventPayloads {
   "kiosk:config_updated": KioskConfigEventPayload;
   "tv:config_updated": TvConfigEventPayload;
   "ads:updated": AdsUpdatedEventPayload;
+  "patients:updated": PatientsUpdatedEventPayload;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;

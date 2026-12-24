@@ -5,6 +5,7 @@ import { doctorConsoleReducer } from "./slices/doctorConsoleSlice";
 import { doctorsReducer } from "./slices/doctorsSlice";
 import { kioskAdminReducer } from "./slices/kioskAdminSlice";
 import { kioskDisplayReducer } from "./slices/kioskDisplaySlice";
+import { patientsReducer } from "./slices/patientsSlice";
 import { realtimeReducer } from "./slices/realtimeSlice";
 import { receptionReducer } from "./slices/receptionSlice";
 import { rolesReducer } from "./slices/rolesSlice";
@@ -46,6 +47,7 @@ export function makeStore() {
       doctors: doctorsReducer,
       kioskAdmin: kioskAdminReducer,
       kioskDisplay: kioskDisplayReducer,
+      patients: patientsReducer,
       realtime: realtimeReducer,
       reception: receptionReducer,
       roles: rolesReducer,

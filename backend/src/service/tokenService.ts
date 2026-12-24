@@ -49,6 +49,7 @@ export interface CreateReceptionTokenInput {
   visitType?: VisitType;
   slotDate?: string | null;
   slotTime?: string | null;
+  patientId?: string | null;
 }
 
 export interface UpdateTokenStageInput {
@@ -188,16 +189,14 @@ export async function createNewToken(input: CreateTokenInput): Promise<Token> {
   return created;
 }
 
-/**
- * Creates a new token directly in the Reception stage and broadcasts token:created.
- */
-export async function createNewReceptionToken(
+async function createReceptionStageToken(
+  prefix: "CR" | "KS",
   input: CreateReceptionTokenInput,
 ): Promise<Token> {
   const visitType: VisitType = input.visitType ?? "Walk-in";
 
   const created = await createUniqueTokenForDay(
-    "CR",
+    prefix,
     (tokenNumber, tokenDate) => ({
       tokenNumber,
       tokenDate,
@@ -208,6 +207,7 @@ export async function createNewReceptionToken(
       status: "Waiting",
       assignedTo: "Reception Desk 1",
       doctorId: null,
+      patientId: input.patientId ?? null,
       slotDate: input.slotDate ?? null,
       slotTime: input.slotTime ?? null,
     }),
@@ -216,6 +216,24 @@ export async function createNewReceptionToken(
   broadcastEvent("token:created", toTokenEventPayload(created));
 
   return created;
+}
+
+/**
+ * Creates a new token directly in the Reception stage (`CR01`, ...) and broadcasts token:created.
+ */
+export async function createNewReceptionToken(
+  input: CreateReceptionTokenInput,
+): Promise<Token> {
+  return createReceptionStageToken("CR", input);
+}
+
+/**
+ * Creates a new self-service kiosk token in the Reception stage (`KS01`, ...) and broadcasts token:created.
+ */
+export async function createNewKioskToken(
+  input: CreateReceptionTokenInput,
+): Promise<Token> {
+  return createReceptionStageToken("KS", input);
 }
 
 /**

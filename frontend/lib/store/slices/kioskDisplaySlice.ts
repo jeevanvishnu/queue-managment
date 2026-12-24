@@ -3,22 +3,36 @@ import { ApiError, apiGet, apiPost } from "@/lib/apiClient";
 import type {
   IssuePublicKioskTokenPayload,
   PublicKioskDisplayPayload,
+  PublicKioskTokenResponse,
   TokenItem,
+  VerifyPublicKioskOtpPayload,
+  VisitType,
 } from "@/lib/types";
+
+export interface PendingKioskOtp {
+  patientName: string;
+  mobile: string;
+  visitType: VisitType;
+  expiresInSeconds: number;
+}
 
 export interface KioskDisplayState {
   data: PublicKioskDisplayPayload | null;
   issuedToken: TokenItem | null;
+  pendingOtp: PendingKioskOtp | null;
   loading: boolean;
   issuing: boolean;
+  verifyingOtp: boolean;
   error: string | null;
 }
 
 const initialState: KioskDisplayState = {
   data: null,
   issuedToken: null,
+  pendingOtp: null,
   loading: false,
   issuing: false,
+  verifyingOtp: false,
   error: null,
 };
 
@@ -54,15 +68,15 @@ export const fetchPublicKioskDisplay = createAsyncThunk<
 });
 
 /**
- * Issues a self-service reception token via POST /api/display/kiosk/tokens.
+ * Issues a self-service reception token (or triggers OTP for new patients) via POST /api/display/kiosk/tokens.
  */
 export const issuePublicKioskToken = createAsyncThunk<
-  TokenItem,
+  PublicKioskTokenResponse,
   IssuePublicKioskTokenPayload,
   { rejectValue: string }
 >("kioskDisplay/issueToken", async (payload, { rejectWithValue }) => {
   try {
-    return await apiPost<TokenItem, IssuePublicKioskTokenPayload>(
+    return await apiPost<PublicKioskTokenResponse, IssuePublicKioskTokenPayload>(
       "/api/display/kiosk/tokens",
       payload,
     );
@@ -73,12 +87,37 @@ export const issuePublicKioskToken = createAsyncThunk<
   }
 });
 
+/**
+ * Verifies a 4-digit OTP and issues a self-service kiosk token via POST /api/display/kiosk/tokens/verify-otp.
+ */
+export const verifyPublicKioskOtp = createAsyncThunk<
+  { requiresOtp: false; token: TokenItem },
+  VerifyPublicKioskOtpPayload,
+  { rejectValue: string }
+>("kioskDisplay/verifyOtp", async (payload, { rejectWithValue }) => {
+  try {
+    return await apiPost<{ requiresOtp: false; token: TokenItem }, VerifyPublicKioskOtpPayload>(
+      "/api/display/kiosk/tokens/verify-otp",
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatPublicKioskError(error, "Could not verify OTP. Please try again."),
+    );
+  }
+});
+
 const kioskDisplaySlice = createSlice({
   name: "kioskDisplay",
   initialState,
   reducers: {
     clearIssuedKioskToken(state) {
       state.issuedToken = null;
+      state.pendingOtp = null;
+      state.error = null;
+    },
+    clearPendingKioskOtp(state) {
+      state.pendingOtp = null;
       state.error = null;
     },
   },
@@ -102,14 +141,38 @@ const kioskDisplaySlice = createSlice({
       })
       .addCase(issuePublicKioskToken.fulfilled, (state, action) => {
         state.issuing = false;
-        state.issuedToken = action.payload;
+        if (action.payload.requiresOtp) {
+          state.issuedToken = null;
+          state.pendingOtp = {
+            patientName: action.meta.arg.patientName.trim(),
+            mobile: (action.meta.arg.mobile ?? "").trim(),
+            visitType: action.meta.arg.visitType ?? "Walk-in",
+            expiresInSeconds: action.payload.expiresInSeconds,
+          };
+        } else {
+          state.pendingOtp = null;
+          state.issuedToken = action.payload.token;
+        }
       })
       .addCase(issuePublicKioskToken.rejected, (state, action) => {
         state.issuing = false;
         state.error = action.payload ?? "Could not issue token.";
+      })
+      .addCase(verifyPublicKioskOtp.pending, (state) => {
+        state.verifyingOtp = true;
+        state.error = null;
+      })
+      .addCase(verifyPublicKioskOtp.fulfilled, (state, action) => {
+        state.verifyingOtp = false;
+        state.pendingOtp = null;
+        state.issuedToken = action.payload.token;
+      })
+      .addCase(verifyPublicKioskOtp.rejected, (state, action) => {
+        state.verifyingOtp = false;
+        state.error = action.payload ?? "Could not verify OTP.";
       });
   },
 });
 
-export const { clearIssuedKioskToken } = kioskDisplaySlice.actions;
+export const { clearIssuedKioskToken, clearPendingKioskOtp } = kioskDisplaySlice.actions;
 export const kioskDisplayReducer = kioskDisplaySlice.reducer;

@@ -7,6 +7,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { doctors } from "./doctorModel.js";
+import { patients } from "./patientModel.js";
 
 export const visitTypeEnum = pgEnum("visit_type", ["Walk-in", "Appointment"]);
 
@@ -38,6 +39,9 @@ export const tokens = pgTable(
     status: tokenStatusEnum("status").notNull().default("Waiting"),
     assignedTo: varchar("assigned_to", { length: 255 }).notNull(),
     doctorId: uuid("doctor_id").references(() => doctors.id, {
+      onDelete: "set null",
+    }),
+    patientId: uuid("patient_id").references(() => patients.id, {
       onDelete: "set null",
     }),
     slotDate: varchar("slot_date", { length: 50 }),

@@ -1,6 +1,6 @@
 # ClinicFlow Token Management System — Backend Specification
 
-> **Status:** Approved (Phase 1 — Admin Portal & Staff Operations; Phase 2 — Kiosk, TV Display & Ads Management)  
+> **Status:** Approved (Phase 1 — Admin Portal & Staff Operations; Phase 2 — Kiosk, TV Display & Ads Management) | Pending Approval (Phase 3 — Kiosk OTP Verification & Patient Visit Tracking)  
 > **Stack:** Express 5 (`TypeScript`), Neon Postgres, Drizzle ORM, Zod, `bcrypt`, HTTP-only Cookie JWT, WebSocket (`websocket`), Swagger (`swagger-jsdoc` / `swagger-ui-express`)
 
 ---
@@ -77,6 +77,7 @@ Per `backend/AGENTS.md`:
 | `status` | `enum` | `'Waiting' | 'In Progress' | 'On Hold' | 'Delayed' | 'Completed'` |
 | `assignedTo` | `varchar` | Desk, Bay, or Doctor name |
 | `doctorId` | `uuid` (FK -> `doctors.id`, nullable) | Assigned doctor during/for consultation |
+| `patientId` | `uuid` (FK -> `patients.id`, nullable, `onDelete: 'set null'`) | Optional link to registered patient record |
 | `vitals` | `jsonb` (nullable) | `{ bp, temp, hr, spo2, weight? }` |
 | `consultationNotes` | `text` (nullable) | Doctor notes |
 | `slotDate` | `varchar` (nullable) | For appointments |
@@ -133,6 +134,30 @@ Per `backend/AGENTS.md`:
 | `createdAt` | `timestamp` | Default `now()` |
 | `updatedAt` | `timestamp` | Default `now()` |
 
+### 2.7 `patients`
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` (PK) | Default `gen_random_uuid()` |
+| `patientName` | `varchar` | Required |
+| `phone` | `varchar` | Required, normalized mobile number |
+| `visitCount` | `integer` | Default `1`; incremented each time the returning patient generates a token |
+| `lastVisitAt` | `timestamp` | Default `now()`, updated on each visit |
+| `createdAt` | `timestamp` | Default `now()` |
+| `updatedAt` | `timestamp` | Default `now()` |
+
+- **Uniqueness:** Unique index on `(lower(trim(patientName)), phone)` so a returning user entering the same name and mobile number is matched directly.
+
+### 2.8 `patient_otps`
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` (PK) | Default `gen_random_uuid()` |
+| `patientName` | `varchar` | Required |
+| `phone` | `varchar` | Required, normalized mobile number |
+| `otpCode` | `varchar(4)` | Unique 4-digit OTP code among active (unverified, unexpired) OTPs |
+| `expiresAt` | `timestamp` | Expiration timestamp (e.g., 5 minutes from creation) |
+| `verifiedAt` | `timestamp` (nullable) | Set when OTP is successfully validated |
+| `createdAt` | `timestamp` | Default `now()` |
+
 ---
 
 ## 3. Phase 1 Features & API Endpoints
@@ -141,7 +166,7 @@ Per `backend/AGENTS.md`:
 - `POST /api/auth/login` — Verify email + password (`bcrypt`), reject `Disabled` users (`403`), update `lastLoginAt`, and set an **HTTP-only cookie** containing the signed JWT.
 - `POST /api/auth/logout` — Clear the HTTP-only auth cookie.
 - `GET /api/auth/me` — Return current authenticated staff user & effective role permissions.
-- **Auth & RBAC Middleware:** Protect all `/api/dashboard/*`, `/api/tokens/*`, `/api/roles/*`, `/api/users/*`, `/api/doctors/*`, `/api/admin/kiosk/*`, `/api/admin/tv/*`, and `/api/admin/ads/*` routes; verify JWT cookie and check `role_permissions` for the user's role. Public display endpoints (`/api/display/*`) do not require staff authentication.
+- **Auth & RBAC Middleware:** Protect all `/api/dashboard/*`, `/api/tokens/*`, `/api/roles/*`, `/api/users/*`, `/api/doctors/*`, `/api/admin/kiosk/*`, `/api/admin/tv/*`, `/api/admin/ads/*`, and `/api/admin/patients/*` routes; verify JWT cookie and check `role_permissions` for the user's role. Public display endpoints (`/api/display/*`) do not require staff authentication.
 
 ### 3.2 Admin Operations Dashboard (`/admin`)
 - `GET /api/dashboard/summary`
@@ -271,7 +296,19 @@ Per `backend/AGENTS.md`:
 - `POST /api/display/kiosk/tokens`
   - Public self-service token creation for `/`.
   - Rejects with `403` and `offlineMessage` if `kioskDisplayEnabled === false`.
-  - Enforces UAE working hours (`06:30`–`23:00` `Asia/Dubai`), creates a `Reception` stage token (`CR01`, `CR02`, ...) with `patientName`, `patientMeta` (mobile), and `visitType` (`'Walk-in' | 'Appointment'`), and broadcasts `token:created` via WebSocket.
+  - Enforces UAE working hours (`06:30`–`23:00` `Asia/Dubai`).
+  - **OTP & Returning-Patient Flow (when `mobile` is provided):**
+    - Normalizes `patientName` (trimmed) and `mobile` (trimmed, spaces collapsed).
+    - Checks `patients` for an existing verified record matching `(lower(trim(patientName)), phone)`:
+      - **Returning user (match found):** Skips OTP completely, increments `visitCount` (`+1`), updates `lastVisitAt`, creates a `Reception` stage kiosk token (`KS01`, `KS02`, ...) linked to `patientId`, broadcasts `token:created` and `patients:updated` via WebSocket, and returns `201` with `{ requiresOtp: false, token }`.
+      - **New user (no match found):** Generates a **unique 4-digit OTP code** (unique among active unverified/unexpired OTPs in `patient_otps`), stores it with a 5-minute expiry, dispatches via the abstracted OTP provider (currently testing mode; future **Twilio** SMS integration), and returns `200` with `{ requiresOtp: true, otp, expiresInSeconds }` so the frontend can display the OTP in a Sonner toast for testing without creating a token yet.
+  - **Fallback (when `mobile` is omitted/empty):** Creates a `Reception` stage kiosk token (`KS01`, `KS02`, ...) directly without OTP or patient registration, and broadcasts `token:created` via WebSocket.
+- `POST /api/display/kiosk/tokens/verify-otp`
+  - Validates `{ patientName, mobile, visitType, otp }` for `/`.
+  - Rejects with `403` and `offlineMessage` if `kioskDisplayEnabled === false`.
+  - Enforces UAE working hours (`06:30`–`23:00` `Asia/Dubai`).
+  - Verifies the 4-digit `otp` against active, unexpired, unverified records in `patient_otps` for `(lower(trim(patientName)), phone)`. Returns `400` if invalid or expired.
+  - Marks `verifiedAt = now()`, creates the `patients` record (`visitCount = 1`, `lastVisitAt = now()`), creates the `Reception` stage kiosk token (`KS01`, `KS02`, ...) linked to `patientId`, broadcasts `token:created` and `patients:updated` via WebSocket, and returns `201` with `{ requiresOtp: false, token }`.
 - `GET /api/display/tv/reception`
   - **Always returns `200`** (never `404` when turned off).
   - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && receptionTvEnabled`, `rows` lists active/waiting `Reception` tokens (`tokenNumber`, `counter`/`assignedTo`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'reception'`.
@@ -290,10 +327,26 @@ Per `backend/AGENTS.md`:
   - Kiosk settings updated (`kiosk:config_updated`)
   - TV display settings updated (`tv:config_updated`)
   - Advertisement created / edited / toggled / deleted (`ads:updated`)
+  - Patient registered / visit count incremented / edited / deleted (`patients:updated`)
 
 ---
 
-## 7. Decisions Locked In
+## 7. Phase 3 Features — Admin Patient Details Management (`/admin/patients`)
+
+- `GET /api/admin/patients`
+  - Lists registered patients ordered by `lastVisitAt DESC, createdAt DESC`, with optional `search` query filter (matches `patientName` or `phone`).
+  - Returns `{ totalCount, patients }` where each row includes `id`, `patientName`, `phone`, `visitCount` (how many times the patient came), `lastVisitAt`, `createdAt`, and `updatedAt`.
+- `PATCH /api/admin/patients/:id`
+  - Edits a patient's `patientName`, `phone`, and/or `visitCount` (integer `>= 0`).
+  - Enforces uniqueness on `(lower(trim(patientName)), phone)` (`409` on conflict) and returns `404` if not found.
+  - Broadcasts `patients:updated` via WebSocket.
+- `DELETE /api/admin/patients/:id`
+  - Deletes a patient record (`404` if not found). Historical tokens keep their `tokenNumber` and `patientName` with `patientId` set to `null`.
+  - Broadcasts `patients:updated` via WebSocket.
+
+---
+
+## 8. Decisions Locked In
 1. **Authentication:** HTTP-only cookie JWT with RBAC middleware protecting admin/staff endpoints.
 2. **Token Creation:** `POST /api/tokens` included for creating Walk-in and Appointment tokens.
 3. **Doctors:** `avgConsultMinutes` removed from the doctor profile schema and endpoints.
@@ -302,8 +355,11 @@ Per `backend/AGENTS.md`:
 6. **Token Numbering, Daily Reset & UAE Working Hours:**
    - **Working Hours:** Token creation is only permitted between **6:30 AM and 11:00 PM** UAE time (`Asia/Dubai`, UTC+4); requests outside this window return `400`.
    - **Daily Reset:** Token sequences reset every day at **6:30 AM UAE time** (`tokenDate` = UAE operational date `YYYY-MM-DD`).
-   - **Formats:** Reception tokens use `CR01`, `CR02`, ...; doctor-assigned tokens use the doctor's unique `tokenPrefix` + 2-digit sequence (e.g., `JV01` for `Jeevan Vishnu`); unassigned vital/general tokens use `VT01`, `VT02`, ....
+   - **Formats:** Kiosk tokens (`/`) use `KS01`, `KS02`, ...; reception tokens (`/reception`) use `CR01`, `CR02`, ...; doctor-assigned tokens use the doctor's unique `tokenPrefix` + 2-digit sequence (e.g., `JV01` for `Jeevan Vishnu`); unassigned vital/general tokens use `VT01`, `VT02`, .... (`KS`, `CR`, and `VT` are reserved and excluded from auto-generated doctor prefixes.)
    - **Doctor Prefix Collision Resolution:** Doctor prefixes are derived from first + last initials (stripping `Dr.`), and collisions (e.g., `Jayan Vishnu` when `JV` is already taken by `Jeevan Vishnu`) expand using subsequent letters of the first name (`JAV`, `JAYV`, ...) with a numeric fallback if needed.
    - **Uniqueness:** `(tokenNumber, tokenDate)` is enforced unique at both the service and database index levels.
 7. **Kiosk & TV Offline Behavior:** Turning OFF the Self-Service Kiosk or TV Waiting-Room Display never returns `404`; public display endpoints return HTTP `200` with `displayEnabled: false` and the configured `offlineMessage` so the screen displays the maintenance/offline message cleanly.
 8. **Zero-Dependency Cloudinary Ad Media Uploads:** Image and video uploads for Ads Management use Express built-in body/raw parsing, Node.js `crypto` signatures, and built-in `fetch` + `FormData` against the Cloudinary REST API (`cloudinaryUrl` and `cloudinaryPublicId`), without installing any additional npm packages.
+9. **Kiosk OTP & Patient Visit Tracking (Phase 3):**
+   - First-time `(patientName, mobile)` entries on `/` require a unique 4-digit OTP before token creation; returning verified `(patientName, mobile)` entries bypass OTP, increment `visitCount`, and issue a token immediately.
+   - OTP delivery is abstracted behind a service helper so **Twilio** SMS can be plugged in later; for testing, the API returns `otp` in the `POST /api/display/kiosk/tokens` response so the frontend displays it in a `sonner` toast.

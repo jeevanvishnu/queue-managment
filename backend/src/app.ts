@@ -14,6 +14,7 @@ import {
 } from "./middlewares/errorMiddleware.js";
 import adminAdRoutes from "./routes/adminAdRoutes.js";
 import adminKioskRoutes from "./routes/adminKioskRoutes.js";
+import adminPatientRoutes from "./routes/adminPatientRoutes.js";
 import adminTvRoutes from "./routes/adminTvRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
@@ -71,6 +72,7 @@ app.use("/api/vitals", vitalsRoutes);
 app.use("/api/admin/kiosk", adminKioskRoutes);
 app.use("/api/admin/tv", adminTvRoutes);
 app.use("/api/admin/ads", adminAdRoutes);
+app.use("/api/admin/patients", adminPatientRoutes);
 app.use("/api/display", displayRoutes);
 
 app.use(notFoundHandler);
