@@ -28,68 +28,57 @@ export function PublicAdCarousel({ ads, fallbackText }: PublicAdCarouselProps) {
 
   if (!currentAd) {
     return (
-      <div className="w-full max-w-[640px] bg-white rounded-xl overflow-hidden shadow-2xl flex flex-col items-center justify-center p-8 text-center">
+      <div className="w-full h-full bg-black flex flex-col items-center justify-center p-8 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/logo.webp"
           alt="Metro Starcare"
-          className="w-full max-h-[340px] object-contain"
+          className="w-full max-w-[320px] max-h-[240px] object-contain"
         />
-        <p className="mt-4 text-[13px] font-medium text-[#52525B] tracking-wide uppercase">
+        <p className="mt-4 text-[13px] font-medium text-[#A1A1AA] tracking-wide uppercase">
           {fallbackText?.trim() || "Clinic Promotion & Health Awareness Display"}
         </p>
       </div>
     );
   }
 
-  const caption = currentAd.adText?.trim() || fallbackText?.trim() || currentAd.title;
-
   return (
-    <div className="relative w-full max-w-[640px] bg-white rounded-xl overflow-hidden shadow-2xl flex flex-col">
-      <div className="w-full aspect-[4/3] bg-[#141418] flex items-center justify-center overflow-hidden">
-        {currentAd.mediaType === "image" ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={currentAd.id}
-            src={currentAd.cloudinaryUrl}
-            alt={currentAd.title}
-            className="w-full h-full object-contain"
-          />
-        ) : (
-          <video
-            key={currentAd.id}
-            src={currentAd.cloudinaryUrl}
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="w-full h-full object-contain"
-          />
-        )}
-      </div>
+    <div className="relative w-full h-full bg-black overflow-hidden flex items-center justify-center">
+      {currentAd.mediaType === "image" ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={currentAd.id}
+          src={currentAd.cloudinaryUrl}
+          alt={currentAd.title}
+          className="w-full h-full object-cover object-center"
+        />
+      ) : (
+        <video
+          key={currentAd.id}
+          src={currentAd.cloudinaryUrl}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="w-full h-full object-cover object-center"
+        />
+      )}
 
-      {caption && (
-        <div className="px-5 py-3.5 bg-white border-t border-[#E4E4E7] flex items-center justify-between gap-3">
-          <p className="text-[13px] font-medium text-[#141418] truncate">
-            {caption}
-          </p>
-          {ads.length > 1 && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              {ads.map((ad, idx) => (
-                <button
-                  key={ad.id}
-                  type="button"
-                  aria-label={`Show advertisement ${idx + 1}`}
-                  onClick={() => setActiveIndex(idx)}
-                  className={`h-2 rounded-full transition-all ${
-                    idx === safeIndex
-                      ? "w-5 bg-[#DB2C66]"
-                      : "w-2 bg-[#D4D4D8] hover:bg-[#71717A]"
-                  }`}
-                />
-              ))}
-            </div>
-          )}
+      {ads.length > 1 && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/45 backdrop-blur-sm">
+          {ads.map((ad, idx) => (
+            <button
+              key={ad.id}
+              type="button"
+              aria-label={`Show advertisement ${idx + 1}`}
+              onClick={() => setActiveIndex(idx)}
+              className={`h-2 rounded-full transition-all ${
+                idx === safeIndex
+                  ? "w-5 bg-[#DB2C66]"
+                  : "w-2 bg-white/50 hover:bg-white/80"
+              }`}
+            />
+          ))}
         </div>
       )}
     </div>

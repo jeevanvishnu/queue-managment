@@ -28,6 +28,12 @@ export function notFoundHandler(
   next(new AppError(404, `Route not found: ${req.method} ${req.originalUrl}`));
 }
 
+interface HttpErrorLike extends Error {
+  status?: number;
+  statusCode?: number;
+  type?: string;
+}
+
 /**
  * Global Express error-handling middleware returning consistent JSON responses.
  */
@@ -37,9 +43,28 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ): void {
-  const statusCode = err instanceof AppError ? err.statusCode : 500;
-  const message =
-    err instanceof AppError ? err.message : "Internal server error";
+  const httpErr = err as HttpErrorLike;
+  let statusCode = 500;
+  let message = "Internal server error";
+
+  if (err instanceof AppError) {
+    statusCode = err.statusCode;
+    message = err.message;
+  } else if (
+    httpErr.type === "entity.too.large" ||
+    httpErr.status === 413 ||
+    httpErr.statusCode === 413
+  ) {
+    statusCode = 413;
+    message = "Request payload exceeds the maximum allowed size";
+  } else if (
+    httpErr.type === "entity.parse.failed" ||
+    httpErr.status === 400 ||
+    httpErr.statusCode === 400
+  ) {
+    statusCode = 400;
+    message = "Invalid request payload";
+  }
 
   if (statusCode >= 500) {
     logger.error(

@@ -1,6 +1,10 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
-import express, { type Request, type Response } from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 import morgan from "morgan";
 import { morganStream } from "./config/logger.js";
 import { setupSwagger } from "./config/swagger.js";
@@ -30,7 +34,14 @@ app.use(
   }),
 );
 app.use(cookieParser());
-app.use(express.json());
+const jsonParser = express.json();
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.path === "/api/admin/ads/upload") {
+    next();
+    return;
+  }
+  jsonParser(req, res, next);
+});
 app.use(morgan("dev", { stream: morganStream }));
 
 setupSwagger(app);

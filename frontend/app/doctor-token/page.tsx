@@ -48,12 +48,20 @@ export default function DoctorTokenPage() {
   }
 
   const rows = doctor?.rows ?? [];
+  const ads = doctor?.ads ?? [];
+  const hasAds = ads.length > 0;
 
   return (
     <div className="min-h-screen w-full flex flex-col bg-white">
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-2">
+      <div
+        className={`flex-1 grid grid-cols-1 ${hasAds ? "lg:grid-cols-2" : ""}`}
+      >
         {/* Left Side: Doctor Token & Room Table */}
-        <section className="bg-white border-b-2 lg:border-b-0 lg:border-r-2 border-black flex flex-col">
+        <section
+          className={`bg-white flex flex-col ${
+            hasAds ? "border-b-2 lg:border-b-0 lg:border-r-2 border-black" : ""
+          }`}
+        >
           {/* Table Header */}
           <div className="grid grid-cols-2 bg-[#0077C8] text-white border-b-2 border-black">
             <div className="py-4 px-4 text-center border-r-2 border-black">
@@ -119,10 +127,15 @@ export default function DoctorTokenPage() {
           </div>
         </section>
 
-        {/* Right Side: Ads Running on Black Background */}
-        <aside className="bg-black min-h-[360px] lg:min-h-full flex items-center justify-center p-6">
-          <PublicAdCarousel ads={doctor?.ads ?? []} />
-        </aside>
+        {/* Right Side: Ads Running Full-Screen on Black Background */}
+        {hasAds && (
+          <aside
+            aria-label="Clinic Promotions"
+            className="bg-black h-[360px] lg:h-full overflow-hidden"
+          >
+            <PublicAdCarousel ads={ads} />
+          </aside>
+        )}
       </div>
     </div>
   );

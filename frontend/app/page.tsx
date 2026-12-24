@@ -108,10 +108,21 @@ export default function PublicKioskPage() {
     );
   }
 
+  const ads = data?.ads ?? [];
+  const hasAds = ads.length > 0;
+
   return (
-    <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-2 bg-white">
+    <div
+      className={`min-h-screen w-full grid grid-cols-1 bg-white ${
+        hasAds ? "lg:grid-cols-2" : ""
+      }`}
+    >
       {/* Left Side: Self-Service Queue Token Portal */}
-      <section className="bg-[#F7F7F8] border-b-2 lg:border-b-0 lg:border-r-2 border-black flex items-center justify-center p-4 sm:p-6">
+      <section
+        className={`bg-[#F7F7F8] flex items-center justify-center p-4 sm:p-6 ${
+          hasAds ? "border-b-2 lg:border-b-0 lg:border-r-2 border-black" : ""
+        }`}
+      >
         <div className="w-full max-w-[420px] bg-white rounded-2xl p-6 sm:p-7">
           {/* Centered Clinic Logo */}
           <div className="flex flex-col items-center text-center mb-5">
@@ -309,13 +320,15 @@ export default function PublicKioskPage() {
         </div>
       </section>
 
-      {/* Right Side: Ads Running on Black Background */}
-      <aside
-        aria-label="Clinic Promotions"
-        className="print:hidden bg-black min-h-[360px] lg:min-h-screen flex items-center justify-center p-6"
-      >
-        <PublicAdCarousel ads={data?.ads ?? []} />
-      </aside>
+      {/* Right Side: Ads Running Full-Screen on Black Background */}
+      {hasAds && (
+        <aside
+          aria-label="Clinic Promotions"
+          className="print:hidden bg-black h-[360px] lg:h-screen lg:sticky lg:top-0 overflow-hidden"
+        >
+          <PublicAdCarousel ads={ads} />
+        </aside>
+      )}
     </div>
   );
 }

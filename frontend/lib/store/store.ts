@@ -54,6 +54,10 @@ export function makeStore() {
       users: usersReducer,
       vitals: vitalsReducer,
     },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({
+        immutableCheck: false,
+      }),
   });
 }
 

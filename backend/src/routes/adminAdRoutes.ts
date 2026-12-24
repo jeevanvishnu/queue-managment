@@ -67,11 +67,13 @@ router.get("/", listAds);
  *         description: Authentication required
  *       403:
  *         description: Insufficient role permissions
+ *       413:
+ *         description: Uploaded media or JSON payload exceeds size limit
  */
 router.post(
   "/upload",
-  express.raw({ type: ["image/*", "video/*"], limit: "25mb" }),
-  express.json({ limit: "35mb" }),
+  express.raw({ type: ["image/*", "video/*"], limit: "100mb" }),
+  express.json({ limit: "140mb" }),
   uploadAd,
 );
 

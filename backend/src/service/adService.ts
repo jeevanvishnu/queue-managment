@@ -15,7 +15,7 @@ import {
   updateAdById,
 } from "../repositories/adRepository.js";
 
-const MAX_AD_MEDIA_BYTES = 25 * 1024 * 1024;
+const MAX_AD_MEDIA_BYTES = 100 * 1024 * 1024;
 
 export interface CreateAdInput {
   title: string;
@@ -74,7 +74,7 @@ export async function uploadAdMedia(
   }
 
   if (buffer.length > MAX_AD_MEDIA_BYTES) {
-    throw new AppError(400, "Media file exceeds 25 MB limit");
+    throw new AppError(400, "Media file exceeds 100 MB limit");
   }
 
   const mediaType = resolveMediaTypeFromMime(mimeType);
