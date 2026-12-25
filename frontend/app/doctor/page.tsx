@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { StaffShell } from "@/components/StaffShell";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -242,7 +243,7 @@ export default function DoctorConsolePage() {
                 type="text"
                 value={doctorIdInput}
                 onChange={(e) => setDoctorIdInput(e.target.value)}
-                placeholder="Doctor ID..."
+                placeholder="Enter Doctor ID"
                 aria-label="Doctor ID"
                 className="px-3 py-1.5 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] w-44 focus:outline-none focus:border-[#DB2C66]"
               />
@@ -400,8 +401,10 @@ export default function DoctorConsolePage() {
               <tbody>
                 {loading && waitingQueue.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
-                      Loading consultation queue...
+                    <td colSpan={5} className="py-10 text-center">
+                      <div className="flex justify-center">
+                        <HeartbeatLoader color="#ec4899" />
+                      </div>
                     </td>
                   </tr>
                 ) : waitingQueue.length === 0 ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { TokenItem, TokenStage, TokenStatus, VisitType } from "@/lib/types";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { PillTone, StatusPill } from "@/components/ui/StatusPill";
@@ -173,8 +174,10 @@ export function StageSnapshotCard({
           <tbody>
             {loading && filteredTokens.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-10 text-center text-[13px] text-[#71717A]">
-                  Loading live tokens...
+                <td colSpan={8} className="py-10 text-center">
+                  <div className="flex justify-center">
+                    <HeartbeatLoader color="#ec4899" />
+                  </div>
                 </td>
               </tr>
             ) : filteredTokens.length === 0 ? (

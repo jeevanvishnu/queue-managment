@@ -125,7 +125,7 @@ export default function SignInPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => handleEmailChange(e.target.value)}
-              placeholder="admin@starcare.org"
+              placeholder="Enter email address"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] placeholder:text-[#71717A] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -143,7 +143,7 @@ export default function SignInPage() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => handlePasswordChange(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Enter password"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] placeholder:text-[#71717A] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>

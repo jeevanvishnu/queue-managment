@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { PublicAdCarousel } from "@/components/display/PublicAdCarousel";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
@@ -207,8 +208,8 @@ export default function PublicKioskPage() {
           </div>
 
           {loading && !data ? (
-            <div className="py-10 text-center text-[14px] text-[#71717A]">
-              Loading kiosk...
+            <div className="py-10 flex justify-center">
+              <HeartbeatLoader color="#ec4899" />
             </div>
           ) : pendingOtp && !issuedToken ? (
             <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
@@ -244,7 +245,7 @@ export default function PublicKioskPage() {
                   onChange={(e) =>
                     setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))
                   }
-                  placeholder="0000"
+                  placeholder="Enter OTP"
                   className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-center text-[20px] font-semibold tracking-[0.35em] text-[#141418] placeholder:text-[#A1A1AA] tabular-nums focus:outline-none focus:border-[#DB2C66]"
                 />
               </div>
@@ -346,7 +347,7 @@ export default function PublicKioskPage() {
                   disabled={issuing || !activeVisitType}
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
-                  placeholder="+971 50 000 0000"
+                  placeholder="Enter mobile number"
                   className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] placeholder:text-[#71717A] tabular-nums focus:outline-none focus:border-[#DB2C66]"
                 />
               </div>

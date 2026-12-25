@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { setUnauthorizedHandler } from "@/lib/apiClient";
 import { getDefaultRouteForRole, isRouteAllowedForRole } from "@/lib/authRoutes";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
@@ -54,9 +55,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
   if (!initialized || !user || !isRouteAllowedForRole(pathname, user.role)) {
     return (
       <div className="min-h-screen bg-[#F7F7F8] flex items-center justify-center p-4">
-        <div className="text-[13px] font-medium text-[#71717A]">
-          Verifying session...
-        </div>
+        <HeartbeatLoader color="#ec4899" />
       </div>
     );
   }

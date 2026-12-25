@@ -79,7 +79,7 @@ export function DoctorModal({
               type="text"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              placeholder="e.g., Ahmed"
+              placeholder="Enter first name"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -91,7 +91,7 @@ export function DoctorModal({
               type="text"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              placeholder="e.g., Al-Mansoor"
+              placeholder="Enter last name"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -105,7 +105,7 @@ export function DoctorModal({
             type="text"
             value={qualification}
             onChange={(e) => setQualification(e.target.value)}
-            placeholder="e.g., MD, Internal Medicine"
+            placeholder="Enter qualification"
             className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
           />
         </div>
@@ -119,7 +119,7 @@ export function DoctorModal({
               type="text"
               value={specialty}
               onChange={(e) => setSpecialty(e.target.value)}
-              placeholder="e.g., Cardiology"
+              placeholder="Enter specialty"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -131,7 +131,7 @@ export function DoctorModal({
               type="text"
               value={room}
               onChange={(e) => setRoom(e.target.value)}
-              placeholder="e.g., Room 201"
+              placeholder="Enter room or cabin"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -146,7 +146,7 @@ export function DoctorModal({
               type="text"
               value={shiftHours}
               onChange={(e) => setShiftHours(e.target.value)}
-              placeholder="09:00 – 17:00"
+              placeholder="Enter shift hours"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] tabular-nums focus:outline-none focus:border-[#DB2C66]"
             />
           </div>

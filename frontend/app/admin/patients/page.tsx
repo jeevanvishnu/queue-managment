@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { AdminShell } from "@/components/AdminShell";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
@@ -132,8 +133,8 @@ export default function PatientDetailsPage() {
           </div>
 
           {loading && patients.length === 0 ? (
-            <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
-              Loading patient records...
+            <div className="p-8 rounded-xl bg-[#F7F7F8] flex justify-center">
+              <HeartbeatLoader color="#ec4899" />
             </div>
           ) : patients.length === 0 ? (
             <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
@@ -212,7 +213,7 @@ export default function PatientDetailsPage() {
                   type="text"
                   required
                   disabled={saving}
-                  placeholder="Full name"
+                  placeholder="Enter full name"
                   value={patientName}
                   onChange={(e) => setPatientName(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
@@ -227,7 +228,7 @@ export default function PatientDetailsPage() {
                   type="text"
                   required
                   disabled={saving}
-                  placeholder="+971 50 000 0000"
+                  placeholder="Enter phone number"
                   value={patientPhone}
                   onChange={(e) => setPatientPhone(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"

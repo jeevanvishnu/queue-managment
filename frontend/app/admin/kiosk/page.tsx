@@ -2,6 +2,7 @@
 
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { AdminShell } from "@/components/AdminShell";
 import { KioskPreviewCard } from "@/components/kiosk/KioskPreviewCard";
 import { TvPreviewCard } from "@/components/kiosk/TvPreviewCard";
@@ -640,7 +641,7 @@ export default function KioskManagementPage() {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Dental Checkup Offer"
+                      placeholder="Enter ad title"
                       value={adTitle}
                       onChange={(e) => setAdTitle(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
@@ -807,8 +808,8 @@ export default function KioskManagementPage() {
               </div>
 
               {loadingAds && ads.length === 0 ? (
-                <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
-                  Loading advertisements...
+                <div className="p-8 rounded-xl bg-[#F7F7F8] flex justify-center">
+                  <HeartbeatLoader color="#ec4899" />
                 </div>
               ) : filteredAds.length === 0 ? (
                 <div className="p-8 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">

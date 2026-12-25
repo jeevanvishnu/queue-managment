@@ -59,6 +59,19 @@ body {
   transform: scale(0.97);
 }
 
+@keyframes heartbeat-pulse {
+  0% {
+    stroke-dashoffset: 28;
+  }
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+
+.animate-heartbeat-pulse {
+  animation: heartbeat-pulse 1.35s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tactile-press,
   * {

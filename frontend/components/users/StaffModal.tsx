@@ -86,7 +86,7 @@ export function StaffModal({
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g., Maya Lin"
+            placeholder="Enter full name"
             className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
           />
         </div>
@@ -100,7 +100,7 @@ export function StaffModal({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="staff@clinicflow.org"
+              placeholder="Enter login email"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -112,7 +112,7 @@ export function StaffModal({
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+971 50 000 0000"
+              placeholder="Enter phone number"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -143,7 +143,7 @@ export function StaffModal({
               type="text"
               value={assignedStation}
               onChange={(e) => setAssignedStation(e.target.value)}
-              placeholder="e.g., Desk 1, Bay 2, Room 201"
+              placeholder="Enter assigned station or room"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
@@ -158,7 +158,7 @@ export function StaffModal({
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={editingUser ? "Leave blank to keep current" : "Min 6 characters"}
+              placeholder={editingUser ? "Leave blank to keep current" : "Enter password (min 6 characters)"}
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>

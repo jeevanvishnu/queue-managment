@@ -54,6 +54,11 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 - One component per file.
 - No `any` type.
 
+## Form Placeholders
+- Use instructional placeholders everywhere instead of example values.
+- Do not use sample/dummy data in placeholders (e.g., avoid `"John Doe"`, `"john@example.com"`, `"9876543210"`).
+- Write clear prompt-style placeholders describing what to enter (e.g., `"Enter full name"`, `"Enter mobile number"`, `"Enter email address"`).
+
 ## State Management & API Calls
 - Use Redux for state management and API calls.
 - Use Redux Thunk (e.g., `createAsyncThunk` or thunk actions) for all asynchronous API requests; do not call API endpoints directly inside components.

@@ -1,6 +1,7 @@
 "use client";
 
 import { StatusPill } from "@/components/ui/StatusPill";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import type { DashboardBottleneckRow } from "@/lib/store/slices/dashboardSlice";
 
 interface BottlenecksCardProps {
@@ -36,8 +37,8 @@ export function BottlenecksCard({
       </div>
 
       {loading && bottlenecks.length === 0 ? (
-        <div className="py-10 text-center text-[13px] text-[#71717A]">
-          Loading queue bottlenecks...
+        <div className="py-10 flex justify-center">
+          <HeartbeatLoader color="#ec4899" />
         </div>
       ) : bottlenecks.length === 0 ? (
         <div className="py-10 text-center text-[13px] text-[#71717A]">

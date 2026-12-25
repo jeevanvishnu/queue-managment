@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { AdminShell } from "@/components/AdminShell";
 import { DoctorModal } from "@/components/doctors/DoctorModal";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
@@ -288,8 +289,10 @@ export default function DoctorsPage() {
             <tbody>
               {loading && doctors.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-[13px] text-[#71717A]">
-                    Loading doctors...
+                  <td colSpan={6} className="py-10 text-center">
+                    <div className="flex justify-center">
+                      <HeartbeatLoader color="#ec4899" />
+                    </div>
                   </td>
                 </tr>
               ) : doctors.length === 0 ? (

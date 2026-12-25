@@ -63,7 +63,7 @@ export default function DoctorTokenPage() {
           }`}
         >
           {/* Table Header */}
-          <div className="grid grid-cols-2 bg-[#0077C8] text-white border-b-2 border-black">
+          <div className="grid grid-cols-2 bg-[#DB2C66] text-white border-b-2 border-black">
             <div className="py-4 px-4 text-center border-r-2 border-black">
               <div className="text-[20px] sm:text-[24px] font-semibold leading-tight">
                 الرمز

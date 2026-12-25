@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { StaffShell } from "@/components/StaffShell";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { ModalDialog } from "@/components/ui/ModalDialog";
@@ -349,8 +350,10 @@ export default function VitalsPage() {
               <tbody>
                 {loading && waitingTokens.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
-                      Loading vital signs queue...
+                    <td colSpan={5} className="py-10 text-center">
+                      <div className="flex justify-center">
+                        <HeartbeatLoader color="#ec4899" />
+                      </div>
                     </td>
                   </tr>
                 ) : waitingTokens.length === 0 ? (

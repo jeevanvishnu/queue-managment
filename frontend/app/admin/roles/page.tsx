@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { AdminShell } from "@/components/AdminShell";
 import { StaffModal } from "@/components/users/StaffModal";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
@@ -236,8 +237,10 @@ export default function RoleManagementPage() {
             <tbody>
               {loading && permissions.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
-                    Loading role permissions...
+                  <td colSpan={5} className="py-10 text-center">
+                    <div className="flex justify-center">
+                      <HeartbeatLoader color="#ec4899" />
+                    </div>
                   </td>
                 </tr>
               ) : (

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { StaffShell } from "@/components/StaffShell";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -622,8 +623,10 @@ export default function ReceptionPage() {
               <tbody>
                 {loading && waitingTokens.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-10 text-center text-[13px] text-[#71717A]">
-                      Loading reception queue...
+                    <td colSpan={4} className="py-10 text-center">
+                      <div className="flex justify-center">
+                        <HeartbeatLoader color="#ec4899" />
+                      </div>
                     </td>
                   </tr>
                 ) : waitingTokens.length === 0 ? (
