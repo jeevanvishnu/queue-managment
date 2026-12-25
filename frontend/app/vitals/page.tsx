@@ -31,6 +31,7 @@ export default function VitalsPage() {
     error,
   } = useAppSelector((state) => state.vitals);
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
+  const authUser = useAppSelector((state) => state.auth.user);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [transferToken, setTransferToken] = useState<TokenItem | null>(null);
@@ -64,7 +65,14 @@ export default function VitalsPage() {
 
   async function handleCallToken(token: TokenItem) {
     try {
-      const updated = await dispatch(callVitalsToken(token.id)).unwrap();
+      const assignedTo =
+        authUser?.assignedStation &&
+        authUser.assignedStation !== "All Stations"
+          ? authUser.assignedStation
+          : undefined;
+      const updated = await dispatch(
+        callVitalsToken({ id: token.id, assignedTo }),
+      ).unwrap();
       showNotice(`Calling token ${updated.tokenNumber} to Vital Signs.`);
       dispatch(
         addToast({

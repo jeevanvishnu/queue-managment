@@ -107,13 +107,13 @@ export const fetchVitalsDoctors = createAsyncThunk<
  */
 export const callVitalsToken = createAsyncThunk<
   TokenItem,
-  string,
+  { id: string; assignedTo?: string },
   { rejectValue: string }
->("vitals/callVitalsToken", async (id, { rejectWithValue }) => {
+>("vitals/callVitalsToken", async ({ id, assignedTo }, { rejectWithValue }) => {
   try {
-    return await apiPatch<TokenItem, Record<string, never>>(
+    return await apiPatch<TokenItem, { assignedTo?: string }>(
       `/api/tokens/${id}/call`,
-      {},
+      assignedTo ? { assignedTo } : {},
     );
   } catch (error) {
     return rejectWithValue(getApiErrorMessage(error, "Failed to call token."));
@@ -204,7 +204,7 @@ const vitalsSlice = createSlice({
         state.doctors = action.payload;
       })
       .addCase(callVitalsToken.pending, (state, action) => {
-        state.actionTokenId = action.meta.arg;
+        state.actionTokenId = action.meta.arg.id;
       })
       .addCase(callVitalsToken.fulfilled, (state, action) => {
         state.actionTokenId = null;

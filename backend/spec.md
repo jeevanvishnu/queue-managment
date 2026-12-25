@@ -311,10 +311,10 @@ Per `backend/AGENTS.md`:
   - Marks `verifiedAt = now()`, creates the `patients` record (`visitCount = 1`, `lastVisitAt = now()`), creates the `Reception` stage kiosk token (`KS01`, `KS02`, ...) linked to `patientId`, broadcasts `token:created` and `patients:updated` via WebSocket, and returns `201` with `{ requiresOtp: false, token }`.
 - `GET /api/display/tv/reception`
   - **Always returns `200`** (never `404` when turned off).
-  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && receptionTvEnabled`, `rows` lists active/waiting `Reception` tokens (`tokenNumber`, `counter`/`assignedTo`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'reception'`.
+  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && receptionTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Reception` tokens (`tokenNumber`, `counter`/`assignedTo`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'reception'`.
 - `GET /api/display/tv/doctor`
   - **Always returns `200`** (never `404` when turned off).
-  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && doctorTvEnabled`, `rows` lists active/waiting `Consultation` tokens (`tokenNumber`, `room`, `doctor`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'doctor'`.
+  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && doctorTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Vital Signs` and `Consultation` tokens (`tokenNumber`, `room`, `doctor`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'doctor'`.
 
 ---
 

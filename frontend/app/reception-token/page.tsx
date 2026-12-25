@@ -86,15 +86,7 @@ export default function ReceptionTokenPage() {
 
           {/* Table Rows */}
           <div className="flex-1 divide-y-2 divide-black/15">
-            {loadingReception && !reception ? (
-              <div className="py-16 text-center text-[16px] text-[#71717A]">
-                Loading reception queue...
-              </div>
-            ) : rows.length === 0 ? (
-              <div className="py-16 text-center text-[18px] font-medium text-[#71717A]">
-                No tokens currently waiting at Reception
-              </div>
-            ) : (
+            {loadingReception && !reception ? null : rows.length === 0 ? null : (
               rows.map((row) => {
                 const isCalling = row.status === "In Progress";
                 return (
@@ -108,11 +100,6 @@ export default function ReceptionTokenPage() {
                       <span className="text-[30px] sm:text-[38px] font-bold tracking-wide text-[#0F5E59] tabular-nums">
                         {row.tokenNumber}
                       </span>
-                      {isCalling && (
-                        <div className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#DB2C66]">
-                          Now Calling
-                        </div>
-                      )}
                     </div>
                     <div className="py-7 px-4 text-center">
                       <span className="text-[26px] sm:text-[34px] font-bold tracking-wide text-[#0F5E59] uppercase">

@@ -211,6 +211,7 @@ export async function callTokenHandler(
     const updated = await callToken(
       parsedParams.data.id,
       parsedBody.data?.assignedTo,
+      req.user?.assignedStation,
     );
     res.status(200).json({
       success: true,

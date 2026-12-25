@@ -59,7 +59,11 @@ export async function authenticate(
       throw new AppError(403, "Account is disabled");
     }
 
-    req.user = { id: user.id, role: user.role };
+    req.user = {
+      id: user.id,
+      role: user.role,
+      assignedStation: user.assignedStation,
+    };
     next();
   } catch (error) {
     next(error);

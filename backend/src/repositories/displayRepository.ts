@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDatabase } from "../config/db.js";
 import { doctors } from "../models/doctorModel.js";
 import { tokens } from "../models/tokenModel.js";
@@ -19,7 +19,7 @@ export interface PublicDoctorTvRow {
 }
 
 /**
- * Returns active Reception queue rows ordered with In Progress first, then FIFO.
+ * Returns currently called (In Progress) Reception tokens ordered FIFO.
  */
 export async function findPublicReceptionTvRows(): Promise<
   PublicReceptionTvRow[]
@@ -33,16 +33,12 @@ export async function findPublicReceptionTvRows(): Promise<
       status: tokens.status,
     })
     .from(tokens)
-    .where(and(eq(tokens.stage, "Reception"), ne(tokens.status, "Completed")))
-    .orderBy(
-      sql`CASE WHEN ${tokens.status} = 'In Progress' THEN 0 ELSE 1 END`,
-      asc(tokens.stageUpdatedAt),
-      asc(tokens.issuedAt),
-    );
+    .where(and(eq(tokens.stage, "Reception"), eq(tokens.status, "In Progress")))
+    .orderBy(asc(tokens.stageUpdatedAt), asc(tokens.issuedAt));
 }
 
 /**
- * Returns active Consultation queue rows with doctor room and name, In Progress first, then FIFO.
+ * Returns currently called (In Progress) Vital Signs and Consultation tokens with room and doctor info, ordered FIFO.
  */
 export async function findPublicDoctorTvRows(): Promise<PublicDoctorTvRow[]> {
   const db = getDatabase();
@@ -50,6 +46,7 @@ export async function findPublicDoctorTvRows(): Promise<PublicDoctorTvRow[]> {
     .select({
       id: tokens.id,
       tokenNumber: tokens.tokenNumber,
+      stage: tokens.stage,
       assignedTo: tokens.assignedTo,
       status: tokens.status,
       doctorRoom: doctors.room,
@@ -59,22 +56,35 @@ export async function findPublicDoctorTvRows(): Promise<PublicDoctorTvRow[]> {
     .from(tokens)
     .leftJoin(doctors, eq(tokens.doctorId, doctors.id))
     .where(
-      and(eq(tokens.stage, "Consultation"), ne(tokens.status, "Completed")),
+      and(
+        inArray(tokens.stage, ["Vital Signs", "Consultation"]),
+        eq(tokens.status, "In Progress"),
+      ),
     )
-    .orderBy(
-      sql`CASE WHEN ${tokens.status} = 'In Progress' THEN 0 ELSE 1 END`,
-      asc(tokens.stageUpdatedAt),
-      asc(tokens.issuedAt),
-    );
+    .orderBy(asc(tokens.stageUpdatedAt), asc(tokens.issuedAt));
 
-  return rows.map((row) => ({
-    id: row.id,
-    tokenNumber: row.tokenNumber,
-    room: row.doctorRoom ?? "Room —",
-    doctor:
+  return rows.map((row) => {
+    const doctorName =
       row.doctorFirstName && row.doctorLastName
         ? `Dr. ${row.doctorFirstName} ${row.doctorLastName}`
-        : row.assignedTo,
-    status: row.status,
-  }));
+        : "";
+
+    if (row.stage === "Vital Signs") {
+      return {
+        id: row.id,
+        tokenNumber: row.tokenNumber,
+        room: row.assignedTo,
+        doctor: doctorName,
+        status: row.status,
+      };
+    }
+
+    return {
+      id: row.id,
+      tokenNumber: row.tokenNumber,
+      room: row.doctorRoom ?? "Room —",
+      doctor: doctorName || row.assignedTo,
+      status: row.status,
+    };
+  });
 }

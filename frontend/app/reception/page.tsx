@@ -52,6 +52,9 @@ export default function ReceptionPage() {
     null,
   );
   const [typeFilter, setTypeFilter] = useState<VisitType | "All">("All");
+  const [sourceFilter, setSourceFilter] = useState<"All" | "Kiosk" | "Reception">(
+    "All",
+  );
   const [soundEnabled, setSoundEnabled] = useState(true);
   const seenAppointmentIdsRef = useRef<Set<string> | null>(null);
 
@@ -65,8 +68,20 @@ export default function ReceptionPage() {
   }, [dispatch, typeFilter, tokenVersion]);
 
   const activeToken = queue.find((t) => t.status === "In Progress") ?? null;
-  const waitingTokens = queue.filter((t) => t.status !== "In Progress");
-  const waitingCount = summary?.waitingAtReception ?? waitingTokens.length;
+  const allWaitingTokens = queue.filter((t) => t.status !== "In Progress");
+  const kioskWaitingCount = allWaitingTokens.filter((t) =>
+    t.tokenNumber.toUpperCase().startsWith("KS"),
+  ).length;
+  const receptionWaitingCount = allWaitingTokens.filter((t) =>
+    t.tokenNumber.toUpperCase().startsWith("CR"),
+  ).length;
+  const waitingTokens = allWaitingTokens.filter((t) => {
+    const upper = t.tokenNumber.toUpperCase();
+    if (sourceFilter === "Kiosk") return upper.startsWith("KS");
+    if (sourceFilter === "Reception") return upper.startsWith("CR");
+    return true;
+  });
+  const waitingCount = summary?.waitingAtReception ?? allWaitingTokens.length;
   const nowCallingNumber =
     summary?.nowCalling ?? (activeToken ? activeToken.tokenNumber : null);
   const sentToVitalsCount = summary?.sentToVitalSigns ?? 0;
@@ -533,29 +548,65 @@ export default function ReceptionPage() {
             </div>
           </div>
 
-          {/* Toggle Filter: All / Appointment / Walk-in */}
-          <div className="flex items-center gap-2 mb-4 flex-wrap">
-            {(["All", "Appointment", "Walk-in"] as const).map((type) => {
-              const isSelected = typeFilter === type;
-              return (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => setTypeFilter(type)}
-                  className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tactile-press ${
-                    isSelected
-                      ? type === "Appointment"
-                        ? "bg-[#0D9488] text-white"
-                        : "bg-[#141418] text-white"
-                      : "bg-[#F1F1F4] text-[#52525B] hover:text-[#141418]"
-                  }`}
-                >
-                  {type === "Appointment"
-                    ? `Appointment (${appointmentWaitingCount})`
-                    : type}
-                </button>
-              );
-            })}
+          {/* Toggle Filters: Visit Type (left) & Token Source (right) */}
+          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              {(["All", "Appointment", "Walk-in"] as const).map((type) => {
+                const isSelected = typeFilter === type;
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setTypeFilter(type)}
+                    className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tactile-press ${
+                      isSelected
+                        ? type === "Appointment"
+                          ? "bg-[#0D9488] text-white"
+                          : "bg-[#141418] text-white"
+                        : "bg-[#F1F1F4] text-[#52525B] hover:text-[#141418]"
+                    }`}
+                  >
+                    {type === "Appointment"
+                      ? `Appointment (${appointmentWaitingCount})`
+                      : type}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              role="group"
+              aria-label="Filter by token source"
+              className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#F1F1F4]"
+            >
+              {(
+                [
+                  { key: "All", label: "All Sources" },
+                  { key: "Kiosk", label: `Kiosk (${kioskWaitingCount})` },
+                  {
+                    key: "Reception",
+                    label: `Reception (${receptionWaitingCount})`,
+                  },
+                ] as const
+              ).map(({ key, label }) => {
+                const isSelected = sourceFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSourceFilter(key)}
+                    className={`px-2.5 py-1 rounded-md text-[12px] font-medium tabular-nums transition-colors duration-150 tactile-press ${
+                      isSelected
+                        ? "bg-white text-[#141418] shadow-[0_1px_2px_rgba(20,20,24,0.06)]"
+                        : "text-[#52525B] hover:text-[#141418]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -578,7 +629,9 @@ export default function ReceptionPage() {
                 ) : waitingTokens.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="py-10 text-center text-[13px] text-[#71717A]">
-                      No patients waiting at Reception.
+                      {sourceFilter === "All"
+                        ? "No patients waiting at Reception."
+                        : `No ${sourceFilter} tokens waiting.`}
                     </td>
                   </tr>
                 ) : (

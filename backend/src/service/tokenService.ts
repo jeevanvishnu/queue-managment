@@ -332,6 +332,7 @@ export async function updateTokenStage(
 export async function callToken(
   id: string,
   assignedTo?: string,
+  callerStation?: string,
 ): Promise<Token> {
   const existing = await findTokenById(id);
   if (!existing) {
@@ -361,9 +362,21 @@ export async function callToken(
     }
   }
 
+  const effectiveAssignedTo =
+    assignedTo !== undefined
+      ? assignedTo.trim()
+      : existing.stage === "Vital Signs" &&
+          callerStation &&
+          callerStation.trim() !== "" &&
+          callerStation !== "All Stations"
+        ? callerStation.trim()
+        : undefined;
+
   const updated = await updateTokenStageById(id, {
     status: "In Progress",
-    ...(assignedTo !== undefined ? { assignedTo: assignedTo.trim() } : {}),
+    ...(effectiveAssignedTo !== undefined
+      ? { assignedTo: effectiveAssignedTo }
+      : {}),
   });
 
   if (!updated) {
