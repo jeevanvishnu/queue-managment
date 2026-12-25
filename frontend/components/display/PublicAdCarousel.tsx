@@ -63,24 +63,6 @@ export function PublicAdCarousel({ ads, fallbackText }: PublicAdCarouselProps) {
           className="w-full h-full object-cover object-center"
         />
       )}
-
-      {ads.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/45 backdrop-blur-sm">
-          {ads.map((ad, idx) => (
-            <button
-              key={ad.id}
-              type="button"
-              aria-label={`Show advertisement ${idx + 1}`}
-              onClick={() => setActiveIndex(idx)}
-              className={`h-2 rounded-full transition-all ${
-                idx === safeIndex
-                  ? "w-5 bg-[#DB2C66]"
-                  : "w-2 bg-white/50 hover:bg-white/80"
-              }`}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }

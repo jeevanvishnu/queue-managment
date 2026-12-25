@@ -491,6 +491,13 @@ export async function transferTokenToDoctor(
     throw new AppError(404, `Doctor not found: ${input.doctorId}`);
   }
 
+  if (doctor.status === "On Break" || doctor.status === "Offline") {
+    throw new AppError(
+      400,
+      `Cannot transfer token to ${formatDoctorFullName(doctor)} while doctor is ${doctor.status}`,
+    );
+  }
+
   const updated = await updateTokenStageById(id, {
     stage: "Consultation",
     status: "Waiting",

@@ -301,7 +301,7 @@ router.patch("/:id/hold", holdTokenHandler);
  *       200:
  *         description: Transferred token
  *       400:
- *         description: Validation error or completed token
+ *         description: Validation error, completed token, or doctor is On Break or Offline
  *       401:
  *         description: Authentication required
  *       404:

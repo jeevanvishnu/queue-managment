@@ -20,6 +20,10 @@ import {
 } from "@/lib/store/slices/vitalsSlice";
 import { formatDoctorName, type TokenItem } from "@/lib/types";
 
+function isDoctorAvailableForTransfer(status: string): boolean {
+  return status !== "On Break" && status !== "Offline";
+}
+
 export default function VitalsPage() {
   const dispatch = useAppDispatch();
   const {
@@ -32,6 +36,7 @@ export default function VitalsPage() {
     error,
   } = useAppSelector((state) => state.vitals);
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
+  const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
   const authUser = useAppSelector((state) => state.auth.user);
 
   const [notice, setNotice] = useState<string | null>(null);
@@ -40,7 +45,7 @@ export default function VitalsPage() {
 
   useEffect(() => {
     void dispatch(fetchVitalsDoctors());
-  }, [dispatch]);
+  }, [dispatch, doctorVersion]);
 
   useEffect(() => {
     void dispatch(fetchVitalsSummary());
@@ -153,8 +158,23 @@ export default function VitalsPage() {
     }
   }
 
+  const availableDoctors = doctors.filter((doc) =>
+    isDoctorAvailableForTransfer(doc.status),
+  );
+  const selectedTransferDoctor =
+    doctors.find((doc) => doc.id === transferDoctorId) ?? null;
+  const isSelectedDoctorUnavailable =
+    selectedTransferDoctor !== null &&
+    !isDoctorAvailableForTransfer(selectedTransferDoctor.status);
+
   function handleOpenTransfer(token: TokenItem) {
-    setTransferDoctorId(token.doctorId ?? doctors[0]?.id ?? "");
+    void dispatch(fetchVitalsDoctors());
+    const preselectedDoctor = doctors.find((d) => d.id === token.doctorId);
+    const defaultDoctorId =
+      preselectedDoctor && isDoctorAvailableForTransfer(preselectedDoctor.status)
+        ? preselectedDoctor.id
+        : (availableDoctors[0]?.id ?? "");
+    setTransferDoctorId(defaultDoctorId);
     setTransferToken(token);
   }
 
@@ -463,18 +483,35 @@ export default function VitalsPage() {
               {doctors.length > 0 ? "Select Doctor" : "Doctor ID"}
             </label>
             {doctors.length > 0 ? (
-              <select
-                value={transferDoctorId}
-                onChange={(e) => setTransferDoctorId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-              >
-                <option value="">Select a doctor...</option>
-                {doctors.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {formatDoctorName(doc)} — {doc.specialty} ({doc.room})
-                  </option>
-                ))}
-              </select>
+              <>
+                <select
+                  value={transferDoctorId}
+                  onChange={(e) => setTransferDoctorId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                >
+                  <option value="">Select a doctor...</option>
+                  {doctors.map((doc) => {
+                    const isUnavailable = !isDoctorAvailableForTransfer(
+                      doc.status,
+                    );
+                    return (
+                      <option
+                        key={doc.id}
+                        value={doc.id}
+                        disabled={isUnavailable}
+                      >
+                        {formatDoctorName(doc)} — {doc.specialty} ({doc.room})
+                        {isUnavailable ? ` [${doc.status}]` : ""}
+                      </option>
+                    );
+                  })}
+                </select>
+                {availableDoctors.length === 0 && (
+                  <p className="mt-1.5 text-[12px] text-[#BE1F54]">
+                    All doctors are currently On Break or Offline.
+                  </p>
+                )}
+              </>
             ) : (
               <input
                 type="text"
@@ -495,7 +532,11 @@ export default function VitalsPage() {
             </button>
             <button
               type="submit"
-              disabled={!transferDoctorId.trim() || transferring}
+              disabled={
+                !transferDoctorId.trim() ||
+                transferring ||
+                isSelectedDoctorUnavailable
+              }
               className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press disabled:opacity-50"
             >
               {transferring ? "Transferring..." : "Confirm Transfer"}

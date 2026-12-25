@@ -1,6 +1,7 @@
 # Backend Progress
 
 ## Done
+
 1. Core config: Neon Postgres + Drizzle connection, logger, Swagger setup, error middleware
 2. Drizzle models (`users`, `doctors`, `tokens`, `role_permissions`)
 3. Auth & RBAC middleware (`POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`)
@@ -32,6 +33,7 @@
 ## Next
 
 ## Decisions made
+
 - Used `@neondatabase/serverless` with `drizzle-orm/neon-http` (`drizzle({ client })`) for Neon Postgres.
 - Used `winston` in `src/config/logger.ts` with a `morganStream` adapter so both app and HTTP logs flow through `logger` without `console.log`.
 - Switched `package.json` `dev` script from `ts-node` to `tsx` because `ts-node` 10.9.2 fails with `TypeScript 7.1.2` (`ts.sys` undefined).
@@ -58,5 +60,6 @@
 - Implemented Slice 4 Public TV Waiting-Room Displays (`displayRepository.ts` querying active Reception and Doctor Consultation rows with `In Progress` first then FIFO, `getPublicReceptionTvDisplay` and `getPublicDoctorTvDisplay` in `displayService.ts`, handlers in `displayController.ts`, and `GET /api/display/tv/reception` + `GET /api/display/tv/doctor` in `displayRoutes.ts`).
 - Fixed `POST /api/admin/ads/upload` `500 PayloadTooLargeError` by bypassing the global `100kb` `express.json()` middleware in `src/app.ts` for `/api/admin/ads/upload` (allowing its route-level `25mb` raw / `35mb` JSON parsers to run) and mapping `entity.too.large` (`413`) and `entity.parse.failed` (`400`) in `src/middlewares/errorMiddleware.ts`.
 - Implemented Phase 3 Kiosk OTP & Patient Visit Tracking (Slices 23–25): added `patients` and `patient_otps` tables plus nullable `tokens.patientId` FK, reserved `KS` and added `createNewKioskToken` (`KS01`, ...) in `src/service/tokenService.ts`, abstracted OTP dispatch in `src/service/otpService.ts` (returning the 4-digit `otp` in testing mode while ready for Twilio SMS), added `POST /api/display/kiosk/tokens/verify-otp` + returning-patient OTP bypass & `visitCount` increment in `src/service/displayService.ts`, and added Admin-only `/api/admin/patients` CRUD endpoints in `src/routes/adminPatientRoutes.ts` with `patients:updated` WebSocket broadcasts.
+- Fixed Vital Signs token transfer bug (`transferTokenToDoctor` in `src/service/tokenService.ts`): blocked transferring tokens (`400`) when the target doctor's status is `On Break` or `Offline`, and updated Swagger docs in `src/routes/tokenRoutes.ts`.
 
 ## Known problems
