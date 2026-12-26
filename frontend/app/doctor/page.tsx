@@ -14,7 +14,7 @@ import {
   recallDoctorToken,
 } from "@/lib/store/slices/doctorConsoleSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
-import { formatDoctorName, type TokenItem } from "@/lib/types";
+import { formatDoctorName, formatUserName, type TokenItem } from "@/lib/types";
 
 export default function DoctorConsolePage() {
   const dispatch = useAppDispatch();
@@ -189,7 +189,7 @@ export default function DoctorConsolePage() {
             name={
               selectedDoctor
                 ? formatDoctorName(selectedDoctor)
-                : (authUser?.name ?? "Doctor")
+                : (authUser ? formatUserName(authUser) : "Doctor")
             }
             tone="teal"
           />
@@ -197,7 +197,7 @@ export default function DoctorConsolePage() {
             <div className="text-[14px] font-medium text-[#141418]">
               {selectedDoctor
                 ? formatDoctorName(selectedDoctor)
-                : (authUser?.name ?? "Select Doctor")}
+                : (authUser ? formatUserName(authUser) : "Select Doctor")}
             </div>
             <div className="text-[12px] text-[#71717A]">
               {selectedDoctor

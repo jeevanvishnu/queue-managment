@@ -9,7 +9,8 @@ import type { StaffRole, StaffStatus, StaffUser } from "@/lib/types";
 
 interface BackendSafeUser {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   phone: string;
   role: StaffRole;
@@ -26,7 +27,8 @@ export interface UsersFilterParams {
 }
 
 export interface CreateUserPayload {
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   phone?: string;
   password: string;
@@ -37,7 +39,8 @@ export interface CreateUserPayload {
 
 export interface UpdateUserPayload {
   id: string;
-  name?: string;
+  firstName?: string;
+  lastName?: string;
   email?: string;
   phone?: string;
   password?: string;
@@ -86,7 +89,8 @@ function formatLastLogin(lastLoginAt: string | null): string {
 function normalizeUser(user: BackendSafeUser): StaffUser {
   return {
     id: user.id,
-    name: user.name,
+    firstName: user.firstName,
+    lastName: user.lastName,
     email: user.email,
     phone: user.phone,
     role: user.role,

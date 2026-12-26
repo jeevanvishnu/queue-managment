@@ -1,12 +1,15 @@
 import { Router } from "express";
 import {
-  createDoctor,
   deleteDoctor,
   getDoctorConsoleHandler,
   getDoctors,
   updateDoctor,
 } from "../controllers/doctorController.js";
-import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
+import {
+  authenticate,
+  requireAnyPermission,
+  requirePermission,
+} from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
@@ -39,62 +42,13 @@ router.use(authenticate);
  *       403:
  *         description: Insufficient role permissions
  */
-router.get("/", requireRole("Admin"), getDoctors);
-
-/**
- * @openapi
- * /api/doctors:
- *   post:
- *     summary: Create a new doctor profile
- *     tags: [Doctors]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [firstName, lastName, qualification, specialty, room, shiftHours]
- *             properties:
- *               firstName:
- *                 type: string
- *               lastName:
- *                 type: string
- *               qualification:
- *                 type: string
- *               specialty:
- *                 type: string
- *               room:
- *                 type: string
- *               shiftHours:
- *                 type: string
- *               status:
- *                 type: string
- *                 enum: [Available, In Consultation, On Break, Offline]
- *               linkedUserId:
- *                 type: string
- *                 format: uuid
- *                 nullable: true
- *     responses:
- *       201:
- *         description: Created doctor profile
- *       400:
- *         description: Validation error or linked user does not have Doctor role
- *       401:
- *         description: Authentication required
- *       403:
- *         description: Insufficient role permissions
- *       404:
- *         description: Linked user not found
- *       409:
- *         description: Linked user already assigned to another doctor profile
- */
-router.post("/", requireRole("Admin"), createDoctor);
+router.get("/", requireAnyPermission("perm-4", "perm-5"), getDoctors);
 
 /**
  * @openapi
  * /api/doctors/{id}:
  *   patch:
- *     summary: Update a doctor profile, room, shift hours, availability status, or linkedUserId
+ *     summary: Update a doctor profile, room, shift hours, or availability status
  *     tags: [Doctors]
  *     parameters:
  *       - in: path
@@ -114,8 +68,6 @@ router.post("/", requireRole("Admin"), createDoctor);
  *                 type: string
  *               lastName:
  *                 type: string
- *               qualification:
- *                 type: string
  *               specialty:
  *                 type: string
  *               room:
@@ -125,10 +77,6 @@ router.post("/", requireRole("Admin"), createDoctor);
  *               status:
  *                 type: string
  *                 enum: [Available, In Consultation, On Break, Offline]
- *               linkedUserId:
- *                 type: string
- *                 format: uuid
- *                 nullable: true
  *     responses:
  *       200:
  *         description: Updated doctor profile
@@ -139,11 +87,9 @@ router.post("/", requireRole("Admin"), createDoctor);
  *       403:
  *         description: Insufficient role permissions
  *       404:
- *         description: Doctor or linked user not found
- *       409:
- *         description: Linked user already assigned to another doctor profile
+ *         description: Doctor not found
  */
-router.patch("/:id", requireRole("Admin"), updateDoctor);
+router.patch("/:id", requirePermission("perm-5"), updateDoctor);
 
 /**
  * @openapi
@@ -172,7 +118,7 @@ router.patch("/:id", requireRole("Admin"), updateDoctor);
  *       409:
  *         description: Doctor has active non-completed tokens in queue
  */
-router.delete("/:id", requireRole("Admin"), deleteDoctor);
+router.delete("/:id", requirePermission("perm-5"), deleteDoctor);
 
 /**
  * @openapi
@@ -201,7 +147,7 @@ router.delete("/:id", requireRole("Admin"), deleteDoctor);
  */
 router.get(
   "/:id/console",
-  requireRole("Admin", "Doctor"),
+  requirePermission("perm-4"),
   getDoctorConsoleHandler,
 );
 

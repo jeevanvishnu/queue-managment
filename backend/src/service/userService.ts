@@ -6,7 +6,6 @@ import type { UserRole, UserStatus } from "../models/userModel.js";
 import {
   formatDoctorFullName,
   generateUniqueDoctorTokenPrefix,
-  splitFullName,
 } from "./doctorService.js";
 import {
   createLinkedDoctor,
@@ -24,7 +23,8 @@ import {
 const BCRYPT_SALT_ROUNDS = 10;
 
 export interface CreateStaffUserInput {
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   phone?: string;
   password: string;
@@ -34,7 +34,8 @@ export interface CreateStaffUserInput {
 }
 
 export interface UpdateStaffUserInput {
-  name?: string;
+  firstName?: string;
+  lastName?: string;
   email?: string;
   phone?: string;
   password?: string;
@@ -54,14 +55,15 @@ async function syncLinkedDoctor(user: SafeUser): Promise<Doctor | null> {
   const existingDoctor = await findDoctorByLinkedUserId(user.id);
   const targetStatus: DoctorStatus =
     user.status === "Disabled" ? "Offline" : "Available";
-  const { firstName, lastName } = splitFullName(user.name);
+  const firstName = user.firstName.trim();
+  const lastName = user.lastName.trim();
+  const fullName = `${firstName} ${lastName}`.trim();
 
   if (!existingDoctor) {
-    const tokenPrefix = await generateUniqueDoctorTokenPrefix(user.name);
+    const tokenPrefix = await generateUniqueDoctorTokenPrefix(fullName);
     return createLinkedDoctor({
       firstName,
       lastName,
-      qualification: "MD",
       specialty: "General Medicine",
       room: user.assignedStation,
       shiftHours: "09:00 – 17:00",
@@ -88,7 +90,7 @@ async function syncLinkedDoctor(user: SafeUser): Promise<Doctor | null> {
     lastName !== existingDoctor.lastName
   ) {
     doctorUpdates.tokenPrefix = await generateUniqueDoctorTokenPrefix(
-      user.name,
+      fullName,
       existingDoctor.id,
     );
   }
@@ -124,7 +126,8 @@ export async function createStaffUser(
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_SALT_ROUNDS);
 
   const created = await createUser({
-    name: input.name.trim(),
+    firstName: input.firstName.trim(),
+    lastName: input.lastName.trim(),
     email: normalizedEmail,
     phone: input.phone?.trim() || "—",
     passwordHash,
@@ -167,7 +170,12 @@ export async function updateStaffUser(
       : undefined;
 
   const updated = await updateUserById(id, {
-    ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+    ...(input.firstName !== undefined
+      ? { firstName: input.firstName.trim() }
+      : {}),
+    ...(input.lastName !== undefined
+      ? { lastName: input.lastName.trim() }
+      : {}),
     ...(normalizedEmail !== undefined ? { email: normalizedEmail } : {}),
     ...(input.phone !== undefined ? { phone: input.phone.trim() || "—" } : {}),
     ...(passwordHash !== undefined ? { passwordHash } : {}),

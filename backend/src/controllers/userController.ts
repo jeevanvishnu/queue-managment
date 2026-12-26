@@ -28,7 +28,8 @@ const listUsersQuerySchema = z.object({
 });
 
 const createUserBodySchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
+  firstName: z.string().trim().min(1, "First name is required"),
+  lastName: z.string().trim().min(1, "Last name is required"),
   email: z.string().trim().email("Valid email is required"),
   phone: z.string().trim().optional(),
   password: z.string().min(6, "Password must be at least 6 characters"),
@@ -39,7 +40,12 @@ const createUserBodySchema = z.object({
 
 const updateUserBodySchema = z
   .object({
-    name: z.string().trim().min(1, "Name cannot be empty").optional(),
+    firstName: z
+      .string()
+      .trim()
+      .min(1, "First name cannot be empty")
+      .optional(),
+    lastName: z.string().trim().min(1, "Last name cannot be empty").optional(),
     email: z.string().trim().email("Valid email is required").optional(),
     phone: z.string().trim().optional(),
     password: z

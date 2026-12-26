@@ -3,7 +3,6 @@ import {
   apiDelete,
   apiGet,
   apiPatch,
-  apiPost,
   getApiErrorMessage,
 } from "@/lib/apiClient";
 import type { DoctorAvailability, DoctorProfile } from "@/lib/types";
@@ -29,27 +28,14 @@ export interface DoctorsFilterParams {
   search?: string;
 }
 
-export interface CreateDoctorPayload {
-  firstName: string;
-  lastName: string;
-  qualification: string;
-  specialty: string;
-  room: string;
-  shiftHours: string;
-  status?: DoctorAvailability;
-  linkedUserId?: string | null;
-}
-
 export interface UpdateDoctorPayload {
   id: string;
   firstName?: string;
   lastName?: string;
-  qualification?: string;
   specialty?: string;
   room?: string;
   shiftHours?: string;
   status?: DoctorAvailability;
-  linkedUserId?: string | null;
 }
 
 export interface DoctorsState {
@@ -91,26 +77,6 @@ export const fetchDoctors = createAsyncThunk<
   } catch (error) {
     return rejectWithValue(
       getApiErrorMessage(error, "Failed to load doctors."),
-    );
-  }
-});
-
-/**
- * Creates a new doctor profile via POST /api/doctors.
- */
-export const createDoctor = createAsyncThunk<
-  DoctorProfile,
-  CreateDoctorPayload,
-  { rejectValue: string }
->("doctors/createDoctor", async (payload, { rejectWithValue }) => {
-  try {
-    return await apiPost<DoctorProfile, CreateDoctorPayload>(
-      "/api/doctors",
-      payload,
-    );
-  } catch (error) {
-    return rejectWithValue(
-      getApiErrorMessage(error, "Failed to create doctor."),
     );
   }
 });
@@ -175,21 +141,6 @@ const doctorsSlice = createSlice({
       .addCase(fetchDoctors.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload ?? "Failed to load doctors.";
-      })
-      .addCase(createDoctor.pending, (state) => {
-        state.submitting = true;
-        state.error = null;
-      })
-      .addCase(createDoctor.fulfilled, (state, action) => {
-        state.submitting = false;
-        state.items = [
-          { ...action.payload, queueLoad: 0 },
-          ...state.items,
-        ];
-      })
-      .addCase(createDoctor.rejected, (state, action) => {
-        state.submitting = false;
-        state.error = action.payload ?? "Failed to create doctor.";
       })
       .addCase(updateDoctor.pending, (state) => {
         state.submitting = true;

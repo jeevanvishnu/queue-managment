@@ -5,11 +5,14 @@ import {
   updateUser,
   updateUserStatus,
 } from "../controllers/userController.js";
-import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
+import {
+  authenticate,
+  requirePermission,
+} from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
-router.use(authenticate, requireRole("Admin"));
+router.use(authenticate, requirePermission("perm-5"));
 
 /**
  * @openapi
@@ -32,7 +35,7 @@ router.use(authenticate, requireRole("Admin"));
  *         name: search
  *         schema:
  *           type: string
- *         description: Matches name, email, or assignedStation
+ *         description: Matches firstName, lastName, email, or assignedStation
  *     responses:
  *       200:
  *         description: Staff user list (without passwordHash)
@@ -57,9 +60,11 @@ router.get("/", getUsers);
  *         application/json:
  *           schema:
  *             type: object
- *             required: [name, email, password, role, assignedStation]
+ *             required: [firstName, lastName, email, password, role, assignedStation]
  *             properties:
- *               name:
+ *               firstName:
+ *                 type: string
+ *               lastName:
  *                 type: string
  *               email:
  *                 type: string
@@ -111,7 +116,9 @@ router.post("/", createUser);
  *           schema:
  *             type: object
  *             properties:
- *               name:
+ *               firstName:
+ *                 type: string
+ *               lastName:
  *                 type: string
  *               email:
  *                 type: string

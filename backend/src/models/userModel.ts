@@ -11,7 +11,8 @@ export const userStatusEnum = pgEnum("user_status", ["Active", "Disabled"]);
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
-  name: varchar("name", { length: 255 }).notNull(),
+  firstName: varchar("first_name", { length: 120 }).notNull(),
+  lastName: varchar("last_name", { length: 120 }).notNull(),
   email: varchar("email", { length: 255 }).notNull().unique(),
   phone: varchar("phone", { length: 50 }).notNull().default("—"),
   passwordHash: varchar("password_hash", { length: 255 }).notNull(),

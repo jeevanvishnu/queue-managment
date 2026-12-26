@@ -1,4 +1,4 @@
-import type { RolePermission, StaffRole, StaffStatus } from "./types";
+import type { EffectivePermission, StaffRole, StaffStatus } from "./types";
 
 export interface ApiSuccessResponse<T> {
   success: true;
@@ -34,7 +34,8 @@ export interface ApiRequestOptions {
 
 export interface AuthUser {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   phone: string;
   role: StaffRole;
@@ -46,7 +47,7 @@ export interface AuthUser {
 
 export interface AuthMePayload {
   user: AuthUser;
-  permissions: RolePermission[];
+  permissions: EffectivePermission[];
 }
 
 /**

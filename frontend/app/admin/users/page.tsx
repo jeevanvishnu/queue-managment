@@ -14,7 +14,12 @@ import {
   toggleUserStatus,
   updateUser,
 } from "@/lib/store/slices/usersSlice";
-import type { StaffRole, StaffStatus, StaffUser } from "@/lib/types";
+import {
+  formatUserName,
+  type StaffRole,
+  type StaffStatus,
+  type StaffUser,
+} from "@/lib/types";
 
 const ROLE_FILTERS: (StaffRole | "All")[] = [
   "All",
@@ -80,7 +85,8 @@ export default function UsersPage() {
   }
 
   async function handleSaveUser(payload: {
-    name: string;
+    firstName: string;
+    lastName: string;
     email: string;
     phone: string;
     password?: string;
@@ -93,7 +99,8 @@ export default function UsersPage() {
         const updated = await dispatch(
           updateUser({
             id: editingUser.id,
-            name: payload.name,
+            firstName: payload.firstName,
+            lastName: payload.lastName,
             email: payload.email,
             phone: payload.phone,
             ...(payload.password ? { password: payload.password } : {}),
@@ -106,7 +113,7 @@ export default function UsersPage() {
           addToast({
             variant: "success",
             title: "Staff updated",
-            message: `${updated.name} profile saved.`,
+            message: `${formatUserName(updated)} profile saved.`,
           }),
         );
       } catch (errorMessage) {
@@ -131,7 +138,8 @@ export default function UsersPage() {
     try {
       const created = await dispatch(
         createUser({
-          name: payload.name,
+          firstName: payload.firstName,
+          lastName: payload.lastName,
           email: payload.email,
           phone: payload.phone === "—" ? undefined : payload.phone,
           password: payload.password,
@@ -144,7 +152,7 @@ export default function UsersPage() {
         addToast({
           variant: "success",
           title: "Staff member added",
-          message: `${created.name} (${created.role}) created.`,
+          message: `${formatUserName(created)} (${created.role}) created.`,
         }),
       );
     } catch (errorMessage) {
@@ -173,7 +181,7 @@ export default function UsersPage() {
         addToast({
           variant: "success",
           title: "Status updated",
-          message: `${updated.name} is now ${updated.status}.`,
+          message: `${formatUserName(updated)} is now ${updated.status}.`,
         }),
       );
     } catch (errorMessage) {
@@ -287,12 +295,12 @@ export default function UsersPage() {
                       <td className="py-3.5 pr-3">
                         <div className="flex items-center gap-3">
                           <AvatarBadge
-                            name={user.name}
+                            name={formatUserName(user)}
                             tone={user.role === "Admin" ? "primary" : "teal"}
                           />
                           <div>
                             <div className="text-[14px] font-medium text-[#141418]">
-                              {user.name}
+                              {formatUserName(user)}
                             </div>
                             <div className="text-[12px] text-[#71717A]">
                               {user.email}

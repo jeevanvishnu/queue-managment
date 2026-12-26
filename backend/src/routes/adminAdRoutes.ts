@@ -11,11 +11,11 @@ import {
   removeBottomText,
   uploadAd,
 } from "../controllers/adController.js";
-import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
+import { authenticate, requirePermission } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
-router.use(authenticate, requireRole("Admin"));
+router.use(authenticate, requirePermission("perm-6"));
 
 /**
  * @openapi

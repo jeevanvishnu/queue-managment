@@ -11,6 +11,7 @@ import {
   loginUser,
 } from "@/lib/store/slices/authSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
+import { formatUserName } from "@/lib/types";
 
 export default function SignInPage() {
   const router = useRouter();
@@ -51,7 +52,7 @@ export default function SignInPage() {
         addToast({
           variant: "success",
           title: "Signed in",
-          message: `Welcome back, ${payload.user.name}.`,
+          message: `Welcome back, ${formatUserName(payload.user)}.`,
         }),
       );
       router.replace(getDefaultRouteForRole(payload.user.role));

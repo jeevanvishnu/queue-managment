@@ -19,7 +19,8 @@ export interface UserListFilters {
 
 const safeUserColumns = {
   id: users.id,
-  name: users.name,
+  firstName: users.firstName,
+  lastName: users.lastName,
   email: users.email,
   phone: users.phone,
   role: users.role,
@@ -48,7 +49,8 @@ export async function findUsers(filters: UserListFilters): Promise<SafeUser[]> {
   if (filters.search) {
     const pattern = `%${filters.search}%`;
     const searchCondition = or(
-      ilike(users.name, pattern),
+      ilike(users.firstName, pattern),
+      ilike(users.lastName, pattern),
       ilike(users.email, pattern),
       ilike(users.assignedStation, pattern),
     );

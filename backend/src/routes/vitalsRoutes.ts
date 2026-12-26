@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { getQueue, getSummary } from "../controllers/vitalsController.js";
-import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
+import { authenticate, requirePermission } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
-router.use(authenticate, requireRole("Admin", "Vitals Nurse"));
+router.use(authenticate, requirePermission("perm-3"));
 
 /**
  * @openapi

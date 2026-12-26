@@ -2,12 +2,14 @@
 
 import React, { useState } from "react";
 import { ModalDialog } from "@/components/ui/ModalDialog";
-import { DoctorAvailability, DoctorProfile, StaffUser } from "@/lib/types";
+import {
+  DoctorAvailability,
+  DoctorProfile,
+} from "@/lib/types";
 
 interface DoctorModalProps {
   open: boolean;
   editingDoctor: DoctorProfile | null;
-  doctorUsers: StaffUser[];
   onClose: () => void;
   onSave: (payload: Omit<DoctorProfile, "id">) => void;
 }
@@ -22,18 +24,15 @@ const STATUSES: DoctorAvailability[] = [
 export function DoctorModal({
   open,
   editingDoctor,
-  doctorUsers,
   onClose,
   onSave,
 }: DoctorModalProps) {
   const [firstName, setFirstName] = useState(editingDoctor?.firstName ?? "");
   const [lastName, setLastName] = useState(editingDoctor?.lastName ?? "");
-  const [qualification, setQualification] = useState(editingDoctor?.qualification ?? "MD");
   const [specialty, setSpecialty] = useState(editingDoctor?.specialty ?? "General Medicine");
   const [room, setRoom] = useState(editingDoctor?.room ?? "Room 205");
   const [shiftHours, setShiftHours] = useState(editingDoctor?.shiftHours ?? "09:00 – 17:00");
   const [status, setStatus] = useState<DoctorAvailability>(editingDoctor?.status ?? "Available");
-  const [linkedUserId, setLinkedUserId] = useState(editingDoctor?.linkedUserId ?? "");
   const [error, setError] = useState<string | null>(null);
 
   function handleSubmit(event: React.FormEvent) {
@@ -45,13 +44,11 @@ export function DoctorModal({
     onSave({
       firstName: firstName.trim(),
       lastName: lastName.trim(),
-      qualification: qualification.trim() || "MD",
       specialty: specialty.trim(),
       room: room.trim(),
       avgConsultMinutes: editingDoctor?.avgConsultMinutes ?? 15,
       shiftHours: shiftHours.trim() || "09:00 – 17:00",
       status,
-      linkedUserId: linkedUserId || undefined,
     });
     onClose();
   }
@@ -60,7 +57,7 @@ export function DoctorModal({
     <ModalDialog
       open={open}
       onClose={onClose}
-      title={editingDoctor ? "Edit Doctor Profile" : "Add Doctor"}
+      title="Edit Doctor Profile"
       subtitle="Configure room assignment and availability"
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -95,19 +92,6 @@ export function DoctorModal({
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
-        </div>
-
-        <div>
-          <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-            Qualification
-          </label>
-          <input
-            type="text"
-            value={qualification}
-            onChange={(e) => setQualification(e.target.value)}
-            placeholder="Enter qualification"
-            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -168,24 +152,6 @@ export function DoctorModal({
           </div>
         </div>
 
-        <div>
-          <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-            Link Staff Login (Optional)
-          </label>
-          <select
-            value={linkedUserId}
-            onChange={(e) => setLinkedUserId(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-          >
-            <option value="">No linked login</option>
-            {doctorUsers.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} ({u.email})
-              </option>
-            ))}
-          </select>
-        </div>
-
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
           <button
             type="button"
@@ -198,7 +164,7 @@ export function DoctorModal({
             type="submit"
             className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-[13px] font-medium text-white tactile-press"
           >
-            {editingDoctor ? "Save Changes" : "Add Doctor"}
+            Save Changes
           </button>
         </div>
       </form>

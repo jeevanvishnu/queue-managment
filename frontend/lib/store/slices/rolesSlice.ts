@@ -29,7 +29,8 @@ export interface TogglePermissionPayload {
 }
 
 export interface CreateStaffMemberPayload {
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   phone?: string;
   password: string;

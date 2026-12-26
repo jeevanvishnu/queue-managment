@@ -6,6 +6,7 @@ import express, {
   type Response,
 } from "express";
 import morgan from "morgan";
+import { getFrontendUrl } from "./config/envConfig.js";
 import { morganStream } from "./config/logger.js";
 import { setupSwagger } from "./config/swagger.js";
 import {
@@ -30,7 +31,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL ?? "http://localhost:3000",
+    origin: getFrontendUrl(),
     credentials: true,
   }),
 );

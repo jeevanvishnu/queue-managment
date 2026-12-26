@@ -20,7 +20,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
   const dispatch = useAppDispatch();
-  const { user, initialized } = useAppSelector((state) => state.auth);
+  const { user, permissions, initialized } = useAppSelector((state) => state.auth);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -47,12 +47,12 @@ export function AuthGuard({ children }: AuthGuardProps) {
       return;
     }
 
-    if (!isRouteAllowedForRole(pathname, user.role)) {
+    if (!isRouteAllowedForRole(pathname, user.role, permissions)) {
       router.replace(getDefaultRouteForRole(user.role));
     }
-  }, [initialized, pathname, router, user]);
+  }, [initialized, pathname, permissions, router, user]);
 
-  if (!initialized || !user || !isRouteAllowedForRole(pathname, user.role)) {
+  if (!initialized || !user || !isRouteAllowedForRole(pathname, user.role, permissions)) {
     return (
       <div className="min-h-screen bg-[#F7F7F8] flex items-center justify-center p-4">
         <HeartbeatLoader color="#ec4899" />

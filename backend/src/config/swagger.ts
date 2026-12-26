@@ -1,6 +1,7 @@
 import swaggerJsdoc from "swagger-jsdoc";
 import swaggerUi from "swagger-ui-express";
 import type { Express } from "express";
+import { getBackendUrl } from "./envConfig.js";
 
 const swaggerOptions: swaggerJsdoc.Options = {
   definition: {
@@ -13,7 +14,7 @@ const swaggerOptions: swaggerJsdoc.Options = {
     },
     servers: [
       {
-        url: `http://localhost:${process.env.PORT ?? "5000"}`,
+        url: getBackendUrl(),
         description: "Local server",
       },
     ],

@@ -28,7 +28,8 @@ export interface TokenItem {
 
 export interface StaffUser {
   id: string;
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   phone: string;
   role: StaffRole;
@@ -42,13 +43,19 @@ export interface DoctorProfile {
   id: string;
   firstName: string;
   lastName: string;
-  qualification: string;
   specialty: string;
   room: string;
   avgConsultMinutes: number;
   shiftHours: string;
   status: DoctorAvailability;
   linkedUserId?: string;
+}
+
+export function formatUserName(user: {
+  firstName: string;
+  lastName: string;
+}): string {
+  return `${user.firstName} ${user.lastName}`.trim();
 }
 
 export function formatDoctorName(doctor: {
@@ -80,6 +87,13 @@ export interface RolePermission {
   capability: string;
   description: string;
   roles: Record<StaffRole, boolean>;
+}
+
+export interface EffectivePermission {
+  id: string;
+  capability: string;
+  description: string;
+  enabled: boolean;
 }
 
 export type AdMediaType = "image" | "video";

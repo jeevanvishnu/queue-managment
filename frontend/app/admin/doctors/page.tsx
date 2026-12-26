@@ -9,13 +9,11 @@ import { ModalDialog } from "@/components/ui/ModalDialog";
 import { PillTone, StatusPill } from "@/components/ui/StatusPill";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
-  createDoctor,
   deleteDoctor,
   fetchDoctors,
   updateDoctor,
 } from "@/lib/store/slices/doctorsSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
-import { fetchUsers } from "@/lib/store/slices/usersSlice";
 import {
   formatDoctorName,
   type DoctorAvailability,
@@ -40,9 +38,6 @@ export default function DoctorsPage() {
   const dispatch = useAppDispatch();
   const { summary, items: doctors, loading, deletingId, error } = useAppSelector(
     (state) => state.doctors,
-  );
-  const doctorUsers = useAppSelector((state) =>
-    state.users.items.filter((u) => u.role === "Doctor"),
   );
   const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
@@ -73,69 +68,28 @@ export default function DoctorsPage() {
     );
   }, [dispatch, statusFilter, debouncedSearch, doctorVersion, tokenVersion]);
 
-  useEffect(() => {
-    void dispatch(fetchUsers({ role: "Doctor" }));
-  }, [dispatch]);
-
   async function handleSaveDoctor(payload: Omit<DoctorProfile, "id">) {
-    if (editingDoctor) {
-      try {
-        const updated = await dispatch(
-          updateDoctor({
-            id: editingDoctor.id,
-            firstName: payload.firstName,
-            lastName: payload.lastName,
-            qualification: payload.qualification,
-            specialty: payload.specialty,
-            room: payload.room,
-            shiftHours: payload.shiftHours,
-            status: payload.status,
-            linkedUserId: payload.linkedUserId ?? null,
-          }),
-        ).unwrap();
-        dispatch(
-          addToast({
-            variant: "success",
-            title: "Doctor updated",
-            message: `${formatDoctorName(updated)} profile saved.`,
-          }),
-        );
-        void dispatch(
-          fetchDoctors({ status: statusFilter, search: debouncedSearch }),
-        );
-      } catch (errorMessage) {
-        dispatch(
-          addToast({
-            variant: "error",
-            title: "Update failed",
-            message:
-              typeof errorMessage === "string"
-                ? errorMessage
-                : "Could not update doctor profile.",
-          }),
-        );
-      }
+    if (!editingDoctor) {
       return;
     }
 
     try {
-      const created = await dispatch(
-        createDoctor({
+      const updated = await dispatch(
+        updateDoctor({
+          id: editingDoctor.id,
           firstName: payload.firstName,
           lastName: payload.lastName,
-          qualification: payload.qualification,
           specialty: payload.specialty,
           room: payload.room,
           shiftHours: payload.shiftHours,
           status: payload.status,
-          linkedUserId: payload.linkedUserId ?? null,
         }),
       ).unwrap();
       dispatch(
         addToast({
           variant: "success",
-          title: "Doctor added",
-          message: `${formatDoctorName(created)} added to directory.`,
+          title: "Doctor updated",
+          message: `${formatDoctorName(updated)} profile saved.`,
         }),
       );
       void dispatch(
@@ -145,11 +99,11 @@ export default function DoctorsPage() {
       dispatch(
         addToast({
           variant: "error",
-          title: "Create failed",
+          title: "Update failed",
           message:
             typeof errorMessage === "string"
               ? errorMessage
-              : "Could not create doctor profile.",
+              : "Could not update doctor profile.",
         }),
       );
     }
@@ -195,19 +149,7 @@ export default function DoctorsPage() {
   return (
     <AdminShell
       title="Doctors"
-      subtitle="Add, edit, or remove doctors, assign consultation rooms, and monitor queue load"
-      actions={
-        <button
-          type="button"
-          onClick={() => {
-            setEditingDoctor(null);
-            setModalOpen(true);
-          }}
-          className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press"
-        >
-          + Add Doctor
-        </button>
-      }
+      subtitle="Edit or remove doctors, assign consultation rooms, and monitor queue load"
     >
       {error && (
         <div className="mb-4 px-4 py-3 rounded-xl bg-[#FDF2F6] text-[#BE1F54] text-[13px] font-medium">
@@ -314,7 +256,7 @@ export default function DoctorsPage() {
                               {formatDoctorName(doc)}
                             </div>
                             <div className="text-[12px] text-[#71717A]">
-                              {doc.qualification} • {doc.shiftHours}
+                              {doc.shiftHours}
                             </div>
                           </div>
                         </div>
@@ -379,7 +321,6 @@ export default function DoctorsPage() {
           key={editingDoctor?.id ?? "new"}
           open={modalOpen}
           editingDoctor={editingDoctor}
-          doctorUsers={doctorUsers}
           onClose={() => setModalOpen(false)}
           onSave={(payload) => void handleSaveDoctor(payload)}
         />

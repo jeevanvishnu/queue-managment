@@ -36,8 +36,8 @@ async function seedAdmin(sql) {
   }
 
   await sql`
-    INSERT INTO users (name, email, password_hash, role, assigned_station, status)
-    VALUES ('Admin', ${email}, ${passwordHash}, 'Admin', 'All Stations', 'Active')
+    INSERT INTO users (first_name, last_name, email, password_hash, role, assigned_station, status)
+    VALUES ('Admin', 'User', ${email}, ${passwordHash}, 'Admin', 'All Stations', 'Active')
   `;
 
   logger.info(`Admin user seeded: ${email}`);

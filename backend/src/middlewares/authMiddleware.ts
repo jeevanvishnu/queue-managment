@@ -93,6 +93,13 @@ export function requireRole(...allowedRoles: UserRole[]) {
  * Checks role_permissions in the database for the current user's role.
  */
 export function requirePermission(capabilityId: string) {
+  return requireAnyPermission(capabilityId);
+}
+
+/**
+ * Checks that at least one of the given capability IDs is enabled for the current user's role.
+ */
+export function requireAnyPermission(...capabilityIds: string[]) {
   return async (
     req: Request,
     _res: Response,
@@ -108,11 +115,16 @@ export function requirePermission(capabilityId: string) {
         return;
       }
 
-      const permission = await findRolePermissionById(capabilityId);
-      if (
-        !permission ||
-        !isRoleEnabledForPermission(permission, req.user.role)
-      ) {
+      const role = req.user.role;
+      const checks = await Promise.all(
+        capabilityIds.map((id) => findRolePermissionById(id)),
+      );
+      const allowed = checks.some(
+        (permission) =>
+          permission !== null && isRoleEnabledForPermission(permission, role),
+      );
+
+      if (!allowed) {
         throw new AppError(403, "You do not have permission for this action");
       }
 

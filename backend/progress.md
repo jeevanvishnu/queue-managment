@@ -28,6 +28,8 @@
 24. Public Kiosk OTP Verification & Returning-Patient Flow (abstracted OTP sender ready for Twilio, unique 4-digit OTP generation in `POST /api/display/kiosk/tokens`, `POST /api/display/kiosk/tokens/verify-otp`, returning verified `(patientName, mobile)` bypasses OTP & increments `visitCount`, `token:created` + `patients:updated` WebSocket broadcasts, Swagger docs)
 25. Admin Patient Details Management (`GET /api/admin/patients` with search & `visitCount`, `PATCH /api/admin/patients/:id`, `DELETE /api/admin/patients/:id`, Admin RBAC protection, `patients:updated` WebSocket broadcast, Swagger docs)
 26. Ads Screen Text Refactor & Bottom Text CRUD (removed `adText` from `ads` table and ad endpoints; added `ad_bottom_texts` table with `displayTarget` screen filtering, Admin CRUD `/api/admin/ads/bottom-texts` with `ads:updated` WebSocket broadcasts, and `bottomTexts` in public display endpoints)
+27. Role-Permission Enforcement & Doctor `linkedDoctorId` Hydration (switched backend routes to `requirePermission("perm-1".."perm-6")` and attached `linkedDoctorId` to `SafeUser` in `authService.ts` for `Doctor` accounts)
+28. User `firstName`/`lastName`, Doctor Creation Removal & `qualification` Removal (replaced `users.name` with `firstName`/`lastName`, removed `POST /api/doctors`, and removed `doctors.qualification` across DB, API, Swagger, and `spec.md`)
 
 ## In progress
 
@@ -63,5 +65,7 @@
 - Implemented Phase 3 Kiosk OTP & Patient Visit Tracking (Slices 23–25): added `patients` and `patient_otps` tables plus nullable `tokens.patientId` FK, reserved `KS` and added `createNewKioskToken` (`KS01`, ...) in `src/service/tokenService.ts`, abstracted OTP dispatch in `src/service/otpService.ts` (returning the 4-digit `otp` in testing mode while ready for Twilio SMS), added `POST /api/display/kiosk/tokens/verify-otp` + returning-patient OTP bypass & `visitCount` increment in `src/service/displayService.ts`, and added Admin-only `/api/admin/patients` CRUD endpoints in `src/routes/adminPatientRoutes.ts` with `patients:updated` WebSocket broadcasts.
 - Fixed Vital Signs token transfer bug (`transferTokenToDoctor` in `src/service/tokenService.ts`): blocked transferring tokens (`400`) when the target doctor's status is `On Break` or `Offline`, and updated Swagger docs in `src/routes/tokenRoutes.ts`.
 - Refactored Ads Management screen text: removed `adText` from `ads` and added `ad_bottom_texts` with Admin CRUD (`/api/admin/ads/bottom-texts`) and `displayTarget`-filtered `bottomTexts` on `/api/display/kiosk`, `/api/display/tv/reception`, and `/api/display/tv/doctor`.
+- Switched `/api/dashboard`, `/api/reception`, `/api/vitals`, `/api/doctors`, `/api/roles`, `/api/users`, `/api/admin/patients`, `/api/admin/kiosk`, `/api/admin/tv`, and `/api/admin/ads` to `requirePermission("perm-1".."perm-6")`, and hydrated `linkedDoctorId` on `SafeUser` via `findDoctorIdByLinkedUserId` in `authService.ts` so Doctor logins load `/doctor` automatically.
+- Centralized `FRONTEND_URL`, `BACKEND_URL`, and `PORT` loading in `src/config/envConfig.ts` (`getFrontendUrl`, `getBackendUrl`, `getPort`), replaced hardcoded `localhost` URLs/fallbacks in `src/app.ts`, `src/config/swagger.ts`, and `src/config/websocket.ts`, and added `FRONTEND_URL` and `BACKEND_URL` to `.env.development` and `.env.example`.
 
 ## Known problems

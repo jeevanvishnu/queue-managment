@@ -54,7 +54,6 @@ Per `backend/AGENTS.md`:
 | `id` | `uuid` (PK) | Default `gen_random_uuid()` |
 | `firstName` | `varchar` | Doctor's first name (required) |
 | `lastName` | `varchar` | Doctor's last name (required) |
-| `qualification` | `varchar` | e.g., `'MD, Internal Medicine'` |
 | `specialty` | `varchar` | e.g., `'General Medicine'`, `'Cardiology'` |
 | `room` | `varchar` | e.g., `'Room 201'` |
 | `shiftHours` | `varchar` | e.g., `'08:30 – 16:30'` |
@@ -207,13 +206,13 @@ Per `backend/AGENTS.md`:
 
 ### 3.4 Staff & Users Management (`/admin/users`)
 - `GET /api/users`
-  - Query filters: `role` (`Admin` | `Receptionist` | `Vitals Nurse` | `Doctor`), `status` (`Active` | `Disabled`), `search` (matches `name`, `email`, `assignedStation`).
+  - Query filters: `role` (`Admin` | `Receptionist` | `Vitals Nurse` | `Doctor`), `status` (`Active` | `Disabled`), `search` (matches `firstName`, `lastName`, `email`, `assignedStation`).
   - Never returns `passwordHash`.
 - `POST /api/users`
   - Creates a new staff member; validates unique email (`409` on duplicate), hashes initial password (min 6 chars) with `bcrypt`.
-  - **Doctor Sync:** If `role === 'Doctor'`, automatically creates a linked `doctors` record (`firstName`, `lastName` split from `user.name`, `room` from `assignedStation`, `status: 'Available'`, `linkedUserId`).
+  - **Doctor Sync:** If `role === 'Doctor'`, automatically creates a linked `doctors` record (`firstName`, `lastName`, `room` from `assignedStation`, `status: 'Available'`, `linkedUserId`).
 - `PATCH /api/users/:id`
-  - Updates name, email, phone, role, assignedStation, status, and optional password reset.
+  - Updates `firstName`, `lastName`, email, phone, role, assignedStation, status, and optional password reset.
   - **Doctor Sync:** If `role === 'Doctor'` and a linked `doctors` record exists, automatically updates its `firstName`, `lastName`, `room` (`assignedStation`), and `status` (`Offline` if disabled). If role changed to `'Doctor'` without a linked record, creates one.
 - `PATCH /api/users/:id/status`
   - Toggles or sets `Active` / `Disabled`. If `role === 'Doctor'`, sets linked doctor `status` to `'Offline'` when disabled or `'Available'` when re-enabled.
@@ -222,10 +221,8 @@ Per `backend/AGENTS.md`:
 - `GET /api/doctors`
   - Returns summary counts (`totalDoctors`, `availableNow`, `inConsultation`, `onBreakOrOffline`) and doctor list with live `queueLoad` (count of active `Consultation` tokens).
   - Query filters: `status` (`Available` | `In Consultation` | `On Break` | `Offline`), `search` (matches `firstName`, `lastName`, `specialty`, `room`).
-- `POST /api/doctors`
-  - Creates a doctor profile accepting `firstName` and `lastName`, plus `qualification`, `specialty`, `room`, `shiftHours`, optional `status`, and optional `linkedUserId`.
 - `PATCH /api/doctors/:id`
-  - Updates doctor profile (`firstName`, `lastName`, `qualification`, `specialty`, `room`, `shiftHours`, availability `status`, or `linkedUserId`).
+  - Updates doctor profile (`firstName`, `lastName`, `specialty`, `room`, `shiftHours`, or availability `status`).
 - `DELETE /api/doctors/:id`
   - Deletes a doctor profile.
   - **Rule:** Block deletion (`409`) if the doctor currently has active (non-completed) tokens in their queue.

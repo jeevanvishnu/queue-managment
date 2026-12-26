@@ -96,7 +96,8 @@ export default function RoleManagementPage() {
   }
 
   async function handleCreateStaff(payload: {
-    name: string;
+    firstName: string;
+    lastName: string;
     email: string;
     phone: string;
     password?: string;
@@ -111,7 +112,8 @@ export default function RoleManagementPage() {
     try {
       await dispatch(
         createStaffFromRoles({
-          name: payload.name,
+          firstName: payload.firstName,
+          lastName: payload.lastName,
           email: payload.email,
           phone: payload.phone === "—" ? undefined : payload.phone,
           password: payload.password,
@@ -124,7 +126,7 @@ export default function RoleManagementPage() {
         addToast({
           variant: "success",
           title: "Staff member added",
-          message: `${payload.name} (${payload.role}) created.`,
+          message: `${payload.firstName} ${payload.lastName} (${payload.role}) created.`,
         }),
       );
     } catch (errorMessage) {

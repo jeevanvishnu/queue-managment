@@ -3,6 +3,7 @@ import websocket, {
   type connection as WebSocketConnection,
   type request as WebSocketRequest,
 } from "websocket";
+import { getFrontendUrl } from "./envConfig.js";
 import logger from "./logger.js";
 
 const { server: WebSocketServer } = websocket;
@@ -92,7 +93,7 @@ let wsServer: InstanceType<typeof WebSocketServer> | null = null;
  * Validates whether an incoming WebSocket upgrade origin is permitted.
  */
 function isOriginAllowed(origin: string | undefined): boolean {
-  const allowedOrigin = process.env.FRONTEND_URL ?? "http://localhost:3000";
+  const allowedOrigin = getFrontendUrl();
 
   if (!origin) {
     return process.env.NODE_ENV !== "production";

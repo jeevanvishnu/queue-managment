@@ -9,7 +9,8 @@ interface StaffModalProps {
   editingUser: StaffUser | null;
   onClose: () => void;
   onSave: (payload: {
-    name: string;
+    firstName: string;
+    lastName: string;
     email: string;
     phone: string;
     password?: string;
@@ -27,7 +28,8 @@ export function StaffModal({
   onClose,
   onSave,
 }: StaffModalProps) {
-  const [name, setName] = useState(editingUser?.name ?? "");
+  const [firstName, setFirstName] = useState(editingUser?.firstName ?? "");
+  const [lastName, setLastName] = useState(editingUser?.lastName ?? "");
   const [email, setEmail] = useState(editingUser?.email ?? "");
   const [phone, setPhone] = useState(editingUser?.phone ?? "");
   const [role, setRole] = useState<StaffRole>(editingUser?.role ?? "Receptionist");
@@ -40,8 +42,8 @@ export function StaffModal({
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (!name.trim() || !email.trim()) {
-      setError("Full name and login email are required.");
+    if (!firstName.trim() || !lastName.trim() || !email.trim()) {
+      setError("First name, last name, and login email are required.");
       return;
     }
     if (!editingUser && password.trim().length < 6) {
@@ -49,7 +51,8 @@ export function StaffModal({
       return;
     }
     onSave({
-      name: name.trim(),
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
       email: email.trim(),
       phone: phone.trim() || "—",
       ...(password.trim() ? { password: password.trim() } : {}),
@@ -78,17 +81,31 @@ export function StaffModal({
           </div>
         )}
 
-        <div>
-          <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-            Full Name
-          </label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Enter full name"
-            className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+              First Name
+            </label>
+            <input
+              type="text"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              placeholder="Enter first name"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
+            />
+          </div>
+          <div>
+            <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+              Last Name
+            </label>
+            <input
+              type="text"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              placeholder="Enter last name"
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

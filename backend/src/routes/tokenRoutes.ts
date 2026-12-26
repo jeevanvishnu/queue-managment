@@ -11,7 +11,7 @@ import {
   transferTokenHandler,
   updateStage,
 } from "../controllers/tokenController.js";
-import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
+import { authenticate, requirePermission } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
@@ -103,7 +103,7 @@ router.post("/", createToken);
  */
 router.post(
   "/reception",
-  requireRole("Admin", "Receptionist"),
+  requirePermission("perm-2"),
   createReceptionToken,
 );
 

@@ -6,7 +6,7 @@ import {
   type AuthMePayload,
   type AuthUser,
 } from "@/lib/apiClient";
-import type { RolePermission } from "@/lib/types";
+import type { EffectivePermission } from "@/lib/types";
 import type { RolePermissionsEventPayload } from "@/lib/wsClient";
 
 export interface LoginCredentials {
@@ -16,7 +16,7 @@ export interface LoginCredentials {
 
 export interface AuthState {
   user: AuthUser | null;
-  permissions: RolePermission[];
+  permissions: EffectivePermission[];
   initialized: boolean;
   loading: boolean;
   error: string | null;
@@ -97,17 +97,24 @@ const authSlice = createSlice({
       action: { payload: RolePermissionsEventPayload },
     ) {
       const updated = action.payload;
+      const role = state.user?.role;
+      const enabled =
+        role === "Admin"
+          ? updated.adminEnabled
+          : role === "Receptionist"
+            ? updated.receptionistEnabled
+            : role === "Vitals Nurse"
+              ? updated.vitalsNurseEnabled
+              : role === "Doctor"
+                ? updated.doctorEnabled
+                : false;
+
       state.permissions = state.permissions.map((perm) =>
         perm.id === updated.id
           ? {
               ...perm,
               capability: updated.capability,
-              roles: {
-                Admin: updated.adminEnabled,
-                Receptionist: updated.receptionistEnabled,
-                "Vitals Nurse": updated.vitalsNurseEnabled,
-                Doctor: updated.doctorEnabled,
-              },
+              enabled,
             }
           : perm,
       );

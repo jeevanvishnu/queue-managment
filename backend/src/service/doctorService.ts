@@ -8,17 +8,14 @@ import {
   countActiveTokensForDoctor,
   countDoctorCompletedToday,
   countDoctorsByStatus,
-  createDoctor,
   deleteDoctorById,
   findAllDoctorTokenPrefixes,
   findDoctorById,
-  findDoctorByLinkedUserId,
   findDoctorConsultationTokensFifo,
   findDoctors,
   updateDoctorById,
   type DoctorListFilters,
 } from "../repositories/doctorRepository.js";
-import { findUserById } from "../repositories/userRepository.js";
 
 export interface DoctorSummary {
   totalDoctors: number;
@@ -51,26 +48,13 @@ export interface DoctorConsoleResult {
   waitingQueue: DoctorConsoleTokenItem[];
 }
 
-export interface CreateDoctorInput {
-  firstName: string;
-  lastName: string;
-  qualification: string;
-  specialty: string;
-  room: string;
-  shiftHours: string;
-  status?: DoctorStatus;
-  linkedUserId?: string | null;
-}
-
 export interface UpdateDoctorInput {
   firstName?: string;
   lastName?: string;
-  qualification?: string;
   specialty?: string;
   room?: string;
   shiftHours?: string;
   status?: DoctorStatus;
-  linkedUserId?: string | null;
 }
 
 export function formatDoctorFullName(doctor: {
@@ -157,31 +141,6 @@ export async function generateUniqueDoctorTokenPrefix(
 }
 
 /**
- * Validates that a linkedUserId points to an existing Doctor user not linked elsewhere.
- */
-async function validateLinkedDoctorUser(
-  linkedUserId: string,
-  excludeDoctorId?: string,
-): Promise<void> {
-  const user = await findUserById(linkedUserId);
-  if (!user) {
-    throw new AppError(404, `Linked staff user not found: ${linkedUserId}`);
-  }
-
-  if (user.role !== "Doctor") {
-    throw new AppError(400, "Linked staff user must have the 'Doctor' role");
-  }
-
-  const existingLink = await findDoctorByLinkedUserId(linkedUserId);
-  if (existingLink && existingLink.id !== excludeDoctorId) {
-    throw new AppError(
-      409,
-      "This staff user is already linked to another doctor profile",
-    );
-  }
-}
-
-/**
  * Returns summary counts and filtered doctors with live consultation queueLoad.
  */
 export async function listDoctors(
@@ -223,39 +182,6 @@ export async function listDoctors(
 }
 
 /**
- * Creates a new doctor profile.
- */
-export async function createDoctorProfile(
-  input: CreateDoctorInput,
-): Promise<DoctorWithQueueLoad> {
-  if (input.linkedUserId) {
-    await validateLinkedDoctorUser(input.linkedUserId);
-  }
-
-  const firstName = input.firstName.trim();
-  const lastName = input.lastName.trim();
-  const fullName = formatDoctorFullName({ firstName, lastName });
-  const tokenPrefix = await generateUniqueDoctorTokenPrefix(fullName);
-
-  const created = await createDoctor({
-    firstName,
-    lastName,
-    qualification: input.qualification.trim(),
-    specialty: input.specialty.trim(),
-    room: input.room.trim(),
-    shiftHours: input.shiftHours.trim(),
-    tokenPrefix,
-    status: input.status ?? "Available",
-    linkedUserId: input.linkedUserId ?? null,
-  });
-
-  return {
-    ...created,
-    queueLoad: 0,
-  };
-}
-
-/**
  * Updates an existing doctor profile and broadcasts status changes via WebSocket.
  */
 export async function updateDoctorProfile(
@@ -265,10 +191,6 @@ export async function updateDoctorProfile(
   const existing = await findDoctorById(id);
   if (!existing) {
     throw new AppError(404, `Doctor not found: ${id}`);
-  }
-
-  if (input.linkedUserId) {
-    await validateLinkedDoctorUser(input.linkedUserId, id);
   }
 
   const nextFirstName =
@@ -289,9 +211,6 @@ export async function updateDoctorProfile(
     ...(input.firstName !== undefined ? { firstName: nextFirstName } : {}),
     ...(input.lastName !== undefined ? { lastName: nextLastName } : {}),
     ...(nextTokenPrefix !== undefined ? { tokenPrefix: nextTokenPrefix } : {}),
-    ...(input.qualification !== undefined
-      ? { qualification: input.qualification.trim() }
-      : {}),
     ...(input.specialty !== undefined
       ? { specialty: input.specialty.trim() }
       : {}),
@@ -300,9 +219,6 @@ export async function updateDoctorProfile(
       ? { shiftHours: input.shiftHours.trim() }
       : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
-    ...(input.linkedUserId !== undefined
-      ? { linkedUserId: input.linkedUserId }
-      : {}),
   });
 
   if (!updated) {

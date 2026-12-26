@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { getQueue, getSummary } from "../controllers/receptionController.js";
-import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
+import { authenticate, requirePermission } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
-router.use(authenticate, requireRole("Admin", "Receptionist"));
+router.use(authenticate, requirePermission("perm-2"));
 
 /**
  * @openapi

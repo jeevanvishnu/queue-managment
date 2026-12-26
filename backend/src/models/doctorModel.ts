@@ -12,7 +12,6 @@ export const doctors = pgTable("doctors", {
   id: uuid("id").defaultRandom().primaryKey(),
   firstName: varchar("first_name", { length: 120 }).notNull().default(""),
   lastName: varchar("last_name", { length: 120 }).notNull().default(""),
-  qualification: varchar("qualification", { length: 255 }).notNull(),
   specialty: varchar("specialty", { length: 255 }).notNull(),
   room: varchar("room", { length: 100 }).notNull(),
   shiftHours: varchar("shift_hours", { length: 100 }).notNull(),
