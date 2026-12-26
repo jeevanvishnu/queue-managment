@@ -63,7 +63,7 @@ export default function DoctorConsolePage() {
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
   const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
 
-  const [urlDoctorId] = useState<string>(() => {
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string>(() => {
     if (typeof window === "undefined") {
       return "";
     }
@@ -76,7 +76,7 @@ export default function DoctorConsolePage() {
   }, [dispatch]);
 
   const effectiveDoctorId =
-    urlDoctorId || authUser?.linkedDoctorId || doctors[0]?.id || "";
+    selectedDoctorId || authUser?.linkedDoctorId || doctors[0]?.id || "";
 
   useEffect(() => {
     if (!effectiveDoctorId) {
@@ -276,6 +276,30 @@ export default function DoctorConsolePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {hasManageDoctorsPermission && doctors.length > 0 && (
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="doctor-switcher-select"
+                className="text-[12px] font-medium text-[#52525B]"
+              >
+                Doctor:
+              </label>
+              <select
+                id="doctor-switcher-select"
+                aria-label="Switch doctor console"
+                value={effectiveDoctorId}
+                onChange={(e) => setSelectedDoctorId(e.target.value)}
+                className="px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+              >
+                {doctors.map((doc) => (
+                  <option key={doc.id} value={doc.id}>
+                    {formatDoctorName(doc)} ({doc.room})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {selectedDoctor && (
             <div className="flex items-center gap-2">
               <StatusPill
