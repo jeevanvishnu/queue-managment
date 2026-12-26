@@ -38,6 +38,7 @@ export async function login(
       data: {
         user: result.user,
         permissions: result.permissions,
+        token: result.token,
       },
     });
   } catch (error) {

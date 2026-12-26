@@ -3,6 +3,7 @@ import {
   apiPost,
   getApiErrorMessage,
   getAuthMe,
+  setAuthToken,
   type AuthMePayload,
   type AuthUser,
 } from "@/lib/apiClient";
@@ -91,6 +92,7 @@ const authSlice = createSlice({
       state.permissions = [];
       state.initialized = true;
       state.loading = false;
+      setAuthToken(null);
     },
     applyRolePermissionUpdate(
       state,
@@ -132,6 +134,9 @@ const authSlice = createSlice({
         state.permissions = action.payload.permissions;
         state.initialized = true;
         state.error = null;
+        if (action.payload.token) {
+          setAuthToken(action.payload.token);
+        }
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.loading = false;
@@ -151,6 +156,7 @@ const authSlice = createSlice({
         state.user = null;
         state.permissions = [];
         state.initialized = true;
+        setAuthToken(null);
       })
       .addCase(logoutUser.pending, (state) => {
         state.loading = true;
@@ -161,12 +167,14 @@ const authSlice = createSlice({
         state.permissions = [];
         state.initialized = true;
         state.error = null;
+        setAuthToken(null);
       })
       .addCase(logoutUser.rejected, (state) => {
         state.loading = false;
         state.user = null;
         state.permissions = [];
         state.initialized = true;
+        setAuthToken(null);
       });
   },
 });

@@ -33,7 +33,12 @@ export async function authenticate(
 ): Promise<void> {
   try {
     const cookies = req.cookies as Record<string, string | undefined>;
-    const token = cookies?.[AUTH_COOKIE_NAME];
+    const authHeader = req.headers.authorization;
+    const bearerToken =
+      typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7).trim()
+        : undefined;
+    const token = cookies?.[AUTH_COOKIE_NAME] || bearerToken;
 
     if (!token) {
       throw new AppError(401, "Authentication required");

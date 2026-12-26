@@ -48,6 +48,39 @@ export interface AuthUser {
 export interface AuthMePayload {
   user: AuthUser;
   permissions: EffectivePermission[];
+  token?: string;
+}
+
+const AUTH_TOKEN_STORAGE_KEY = "clinic_auth_token";
+
+/**
+ * Stores or clears the fallback Bearer token for cross-origin deployments
+ * where browsers block third-party cookies.
+ */
+export function setAuthToken(token: string | null): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted browser contexts.
+  }
+}
+
+function getAuthToken(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -208,6 +241,10 @@ async function requestJson<T>(
   if (!headers.has("Accept")) {
     headers.set("Accept", "application/json");
   }
+  const token = getAuthToken();
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
 
   const hasBody = body !== undefined;
   if (hasBody && !headers.has("Content-Type")) {
@@ -306,6 +343,10 @@ export async function apiUploadBinary<T>(
   const headers = new Headers(options?.headers);
   if (!headers.has("Accept")) {
     headers.set("Accept", "application/json");
+  }
+  const token = getAuthToken();
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
   if (file.type && !headers.has("Content-Type")) {
     headers.set("Content-Type", file.type);
