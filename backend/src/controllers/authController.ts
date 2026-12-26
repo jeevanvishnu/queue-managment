@@ -25,10 +25,11 @@ export async function login(
 
     const result = await loginUser(parsed.data.email, parsed.data.password);
 
+    const isProd = process.env.NODE_ENV === "production";
     res.cookie(AUTH_COOKIE_NAME, result.token, {
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      sameSite: isProd ? "none" : "lax",
+      secure: isProd,
       maxAge: 24 * 60 * 60 * 1000,
     });
 
@@ -48,10 +49,11 @@ export async function login(
  * Clears the HTTP-only authentication cookie.
  */
 export function logout(_req: Request, res: Response): void {
+  const isProd = process.env.NODE_ENV === "production";
   res.clearCookie(AUTH_COOKIE_NAME, {
     httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    sameSite: isProd ? "none" : "lax",
+    secure: isProd,
   });
 
   res.status(200).json({

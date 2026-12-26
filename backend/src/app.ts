@@ -28,6 +28,7 @@ import userRoutes from "./routes/userRoutes.js";
 import vitalsRoutes from "./routes/vitalsRoutes.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 app.use(
   cors({
