@@ -49,6 +49,10 @@ router.get("/", requireAnyPermission("perm-4", "perm-5"), getDoctors);
  * /api/doctors/{id}:
  *   patch:
  *     summary: Update a doctor profile, room, shift hours, or availability status
+ *     description: >
+ *       Users with perm-5 (Manage Doctors, Staff & Roles) can update any field on any doctor.
+ *       Users with perm-7 (Update Own Doctor Availability Status) can only update the status
+ *       field on their own linked doctor profile.
  *     tags: [Doctors]
  *     parameters:
  *       - in: path
@@ -85,11 +89,11 @@ router.get("/", requireAnyPermission("perm-4", "perm-5"), getDoctors);
  *       401:
  *         description: Authentication required
  *       403:
- *         description: Insufficient role permissions
+ *         description: Insufficient role permissions or attempting to update another doctor/restricted field
  *       404:
  *         description: Doctor not found
  */
-router.patch("/:id", requirePermission("perm-5"), updateDoctor);
+router.patch("/:id", requireAnyPermission("perm-5", "perm-7"), updateDoctor);
 
 /**
  * @openapi

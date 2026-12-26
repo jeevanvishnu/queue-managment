@@ -19,6 +19,7 @@
 16. Kiosk OTP Verification Flow (`lib/types.ts`, `lib/store/slices/kioskDisplaySlice.ts`, `app/page.tsx`, `POST /api/display/kiosk/tokens` `requiresOtp` handling, `POST /api/display/kiosk/tokens/verify-otp`, and `sonner` test OTP toast)
 17. Admin Patient Details Management (`lib/store/slices/patientsSlice.ts`, `app/admin/patients/page.tsx`, `GET/PATCH/DELETE /api/admin/patients*`, `patients:updated` WS sync in `lib/wsClient.ts` & `lib/store/slices/realtimeSlice.ts`, `sonner` toast feedback)
 18. Dynamic Role-Permission Navigation & Sidebar (`EffectivePermission` in `lib/types.ts` & `authSlice.ts`, `lib/authRoutes.ts`, `components/AuthGuard.tsx`, `components/PortalSidebarShell.tsx`, `components/AdminShell.tsx`, `components/StaffShell.tsx`, and `requirePermission("perm-1".."perm-6")` across backend routes)
+19. Doctor Console Own-Status Selector (`updateDoctorConsoleStatus` thunk in `lib/store/slices/doctorConsoleSlice.ts`, permission-gated `My Status` selector & `StatusPill` in `app/doctor/page.tsx` using `perm-7` / `perm-5` with `sonner` `toast.promise`)
 
 ## Next
 
@@ -42,6 +43,7 @@
 - Implemented Admin Patient Details Management (`/admin/patients`) via `patientsSlice` (`fetchPatients`, `updatePatient`, `deletePatient`), registered in `store.ts`, added `patients:updated` tracking in `wsClient.ts` & `realtimeSlice.ts`, and replaced `INITIAL_PATIENTS` mock state in `app/admin/patients/page.tsx` with debounced search, WebSocket auto-refresh, and `sonner` toast feedback.
 - Updated `/vitals` (`app/vitals/page.tsx`) to refresh doctors on `realtime.doctorVersion` and modal open, disable `On Break` / `Offline` doctors in the Transfer dropdown, and avoid pre-selecting unavailable doctors.
 - Unified `AdminShell` and `StaffShell` onto `components/PortalSidebarShell.tsx` with a permission-filtered left sidebar (`perm-1`..`perm-6` via `isRouteAllowedForRole`), aligned `EffectivePermission` in `authSlice.ts` with `/api/auth/me` & WebSocket `role_permissions:updated`, and switched backend route guards to `requirePermission`.
+- Added `updateDoctorConsoleStatus` (`PATCH /api/doctors/:id`) to `lib/store/slices/doctorConsoleSlice.ts` and a permission-gated `My Status` selector + `StatusPill` to `app/doctor/page.tsx` (visible when `perm-5` is enabled or `perm-7` is enabled for the doctor's own `linkedDoctorId`).
 
 ## Known problems
 - `GET /api/doctors` is `Admin`-only in the backend and returns `403` for `Receptionist` and `Vitals Nurse`; `/reception` and `/vitals` gracefully fall back when `403` is returned until a staff-accessible doctor list endpoint is exposed.

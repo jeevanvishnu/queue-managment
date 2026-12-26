@@ -3,6 +3,9 @@ import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Doctor, DoctorStatus } from "../models/doctorModel.js";
 import type { Token } from "../models/tokenModel.js";
+import type { UserRole } from "../models/userModel.js";
+import { findRolePermissionById } from "../repositories/authRepository.js";
+import { isRoleEnabledForPermission } from "./authService.js";
 import {
   countActiveConsultationTokensByDoctor,
   countActiveTokensForDoctor,
@@ -55,6 +58,11 @@ export interface UpdateDoctorInput {
   room?: string;
   shiftHours?: string;
   status?: DoctorStatus;
+}
+
+export interface DoctorUpdateActor {
+  id: string;
+  role: UserRole;
 }
 
 export function formatDoctorFullName(doctor: {
@@ -183,14 +191,47 @@ export async function listDoctors(
 
 /**
  * Updates an existing doctor profile and broadcasts status changes via WebSocket.
+ * Callers without perm-5 (Manage Doctors, Staff & Roles) may only update status
+ * on their own linked doctor profile.
  */
 export async function updateDoctorProfile(
   id: string,
   input: UpdateDoctorInput,
+  actor: DoctorUpdateActor,
 ): Promise<Doctor> {
   const existing = await findDoctorById(id);
   if (!existing) {
     throw new AppError(404, `Doctor not found: ${id}`);
+  }
+
+  let hasManageDoctorsPermission = actor.role === "Admin";
+  if (!hasManageDoctorsPermission) {
+    const managePerm = await findRolePermissionById("perm-5");
+    hasManageDoctorsPermission =
+      managePerm !== null && isRoleEnabledForPermission(managePerm, actor.role);
+  }
+
+  if (!hasManageDoctorsPermission) {
+    if (existing.linkedUserId !== actor.id) {
+      throw new AppError(
+        403,
+        "You can only update your own doctor availability status",
+      );
+    }
+
+    const hasRestrictedFields =
+      input.firstName !== undefined ||
+      input.lastName !== undefined ||
+      input.specialty !== undefined ||
+      input.room !== undefined ||
+      input.shiftHours !== undefined;
+
+    if (hasRestrictedFields) {
+      throw new AppError(
+        403,
+        "You only have permission to update your availability status",
+      );
+    }
   }
 
   const nextFirstName =

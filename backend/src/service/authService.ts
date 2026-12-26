@@ -5,12 +5,15 @@ import type { RolePermission } from "../models/rolePermissionModel.js";
 import type { User, UserRole } from "../models/userModel.js";
 import {
   findAllRolePermissions,
+  findDoctorIdByLinkedUserId,
   findUserByEmail,
   findUserById,
   updateUserLastLogin,
 } from "../repositories/authRepository.js";
 
-export type SafeUser = Omit<User, "passwordHash">;
+export type SafeUser = Omit<User, "passwordHash"> & {
+  linkedDoctorId?: string;
+};
 
 export interface EffectivePermission {
   id: string;
@@ -36,9 +39,14 @@ function getJwtSecret(): string {
   return secret;
 }
 
-function omitPasswordHash(user: User): SafeUser {
+async function buildSafeUser(user: User): Promise<SafeUser> {
   const { passwordHash: _passwordHash, ...safeUser } = user;
-  return safeUser;
+  if (user.role !== "Doctor") {
+    return safeUser;
+  }
+
+  const linkedDoctorId = await findDoctorIdByLinkedUserId(user.id);
+  return linkedDoctorId ? { ...safeUser, linkedDoctorId } : safeUser;
 }
 
 /**
@@ -103,11 +111,14 @@ export async function loginUser(
     { expiresIn: "1d" },
   );
 
-  const permissions = await getEffectivePermissionsForRole(refreshedUser.role);
+  const [permissions, safeUser] = await Promise.all([
+    getEffectivePermissionsForRole(refreshedUser.role),
+    buildSafeUser(refreshedUser),
+  ]);
 
   return {
     token,
-    user: omitPasswordHash(refreshedUser),
+    user: safeUser,
     permissions,
   };
 }
@@ -125,10 +136,13 @@ export async function getCurrentUser(userId: string): Promise<AuthPayload> {
     throw new AppError(403, "Account is disabled");
   }
 
-  const permissions = await getEffectivePermissionsForRole(user.role);
+  const [permissions, safeUser] = await Promise.all([
+    getEffectivePermissionsForRole(user.role),
+    buildSafeUser(user),
+  ]);
 
   return {
-    user: omitPasswordHash(user),
+    user: safeUser,
     permissions,
   };
 }

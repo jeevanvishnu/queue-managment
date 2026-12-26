@@ -98,6 +98,16 @@ const DEFAULT_ROLE_PERMISSIONS = [
     vitalsNurseEnabled: false,
     doctorEnabled: false,
   },
+  {
+    id: "perm-7",
+    capability: "Update Own Doctor Availability Status",
+    description:
+      "Change own doctor availability status (Available, In Consultation, On Break, Offline)",
+    adminEnabled: true,
+    receptionistEnabled: false,
+    vitalsNurseEnabled: false,
+    doctorEnabled: true,
+  },
 ];
 
 async function seedRolePermissions(sql) {

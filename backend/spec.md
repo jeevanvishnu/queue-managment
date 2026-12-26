@@ -88,7 +88,7 @@ Per `backend/AGENTS.md`:
 ### 2.4 `role_permissions`
 | Column | Type | Notes |
 | --- | --- | --- |
-| `id` | `varchar` (PK) | e.g., `'perm-1'` .. `'perm-6'` |
+| `id` | `varchar` (PK) | e.g., `'perm-1'` .. `'perm-7'` |
 | `capability` | `varchar` | Display title |
 | `description` | `varchar` | Capability description |
 | `adminEnabled` | `boolean` | Locked `true` |
@@ -223,6 +223,7 @@ Per `backend/AGENTS.md`:
   - Query filters: `status` (`Available` | `In Consultation` | `On Break` | `Offline`), `search` (matches `firstName`, `lastName`, `specialty`, `room`).
 - `PATCH /api/doctors/:id`
   - Updates doctor profile (`firstName`, `lastName`, `specialty`, `room`, `shiftHours`, or availability `status`).
+  - **RBAC:** Requires `perm-5` (full profile updates on any doctor) or `perm-7` (own `status` updates only when `doctor.linkedUserId` matches the authenticated user; `403` otherwise).
 - `DELETE /api/doctors/:id`
   - Deletes a doctor profile.
   - **Rule:** Block deletion (`409`) if the doctor currently has active (non-completed) tokens in their queue.

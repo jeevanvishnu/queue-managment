@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { StaffShell } from "@/components/StaffShell";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
-import { StatusPill } from "@/components/ui/StatusPill";
+import { type PillTone, StatusPill } from "@/components/ui/StatusPill";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
   callDoctorToken,
@@ -12,9 +13,36 @@ import {
   fetchConsoleDoctors,
   fetchDoctorConsole,
   recallDoctorToken,
+  updateDoctorConsoleStatus,
 } from "@/lib/store/slices/doctorConsoleSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
-import { formatDoctorName, formatUserName, type TokenItem } from "@/lib/types";
+import {
+  type DoctorAvailability,
+  formatDoctorName,
+  formatUserName,
+  type TokenItem,
+} from "@/lib/types";
+
+const DOCTOR_STATUS_OPTIONS: DoctorAvailability[] = [
+  "Available",
+  "In Consultation",
+  "On Break",
+  "Offline",
+];
+
+function getDoctorStatusTone(status: DoctorAvailability): PillTone {
+  switch (status) {
+    case "Available":
+      return "positive";
+    case "In Consultation":
+      return "info";
+    case "On Break":
+      return "warn";
+    case "Offline":
+    default:
+      return "neutral";
+  }
+}
 
 export default function DoctorConsolePage() {
   const dispatch = useAppDispatch();
@@ -26,20 +54,21 @@ export default function DoctorConsolePage() {
     doctors,
     loading,
     completing,
+    updatingStatus,
     actionTokenId,
     error,
   } = useAppSelector((state) => state.doctorConsole);
   const authUser = useAppSelector((state) => state.auth.user);
+  const permissions = useAppSelector((state) => state.auth.permissions);
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
   const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
 
-  const [selectedDoctorId, setSelectedDoctorId] = useState<string>(() => {
+  const [urlDoctorId] = useState<string>(() => {
     if (typeof window === "undefined") {
       return "";
     }
     return new URLSearchParams(window.location.search).get("doctorId") ?? "";
   });
-  const [doctorIdInput, setDoctorIdInput] = useState<string>("");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,7 +76,7 @@ export default function DoctorConsolePage() {
   }, [dispatch]);
 
   const effectiveDoctorId =
-    selectedDoctorId || authUser?.linkedDoctorId || doctors[0]?.id || "";
+    urlDoctorId || authUser?.linkedDoctorId || doctors[0]?.id || "";
 
   useEffect(() => {
     if (!effectiveDoctorId) {
@@ -58,6 +87,45 @@ export default function DoctorConsolePage() {
 
   const selectedDoctor =
     doctor ?? doctors.find((d) => d.id === effectiveDoctorId) ?? null;
+
+  const hasManageDoctorsPermission =
+    authUser?.role === "Admin" ||
+    permissions.some((perm) => perm.id === "perm-5" && perm.enabled);
+  const hasOwnStatusPermission = permissions.some(
+    (perm) => perm.id === "perm-7" && perm.enabled,
+  );
+  const isOwnDoctorProfile =
+    Boolean(selectedDoctor) &&
+    (selectedDoctor?.id === authUser?.linkedDoctorId ||
+      (Boolean(authUser?.id) &&
+        selectedDoctor?.linkedUserId === authUser?.id));
+  const canUpdateStatus =
+    Boolean(selectedDoctor) &&
+    (hasManageDoctorsPermission ||
+      (hasOwnStatusPermission && isOwnDoctorProfile));
+
+  async function handleStatusChange(nextStatus: DoctorAvailability) {
+    if (!selectedDoctor || nextStatus === selectedDoctor.status) {
+      return;
+    }
+
+    await toast.promise(
+      dispatch(
+        updateDoctorConsoleStatus({
+          id: selectedDoctor.id,
+          status: nextStatus,
+        }),
+      ).unwrap(),
+      {
+        loading: "Updating availability status...",
+        success: (updated) => `Status updated to ${updated.status}`,
+        error: (err) =>
+          typeof err === "string"
+            ? err
+            : "Could not update status. Please try again.",
+      },
+    );
+  }
 
   function showNotice(message: string) {
     setNotice(message);
@@ -197,64 +265,54 @@ export default function DoctorConsolePage() {
             <div className="text-[14px] font-medium text-[#141418]">
               {selectedDoctor
                 ? formatDoctorName(selectedDoctor)
-                : (authUser ? formatUserName(authUser) : "Select Doctor")}
+                : (authUser ? formatUserName(authUser) : "Doctor")}
             </div>
             <div className="text-[12px] text-[#71717A]">
               {selectedDoctor
                 ? `${selectedDoctor.specialty} • ${selectedDoctor.room}`
-                : "Enter or select your Doctor ID to load your queue"}
+                : "Loading doctor profile..."}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {doctors.length > 0 ? (
-            <>
-              <label
-                htmlFor="doctor-select"
-                className="text-[12px] font-medium text-[#52525B]"
-              >
-                Active Doctor:
-              </label>
-              <select
-                id="doctor-select"
-                value={effectiveDoctorId}
-                onChange={(e) => setSelectedDoctorId(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
-              >
-                {doctors.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {formatDoctorName(doc)} ({doc.room})
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (doctorIdInput.trim()) {
-                  setSelectedDoctorId(doctorIdInput.trim());
-                }
-              }}
-              className="flex items-center gap-2"
-            >
-              <input
-                type="text"
-                value={doctorIdInput}
-                onChange={(e) => setDoctorIdInput(e.target.value)}
-                placeholder="Enter Doctor ID"
-                aria-label="Doctor ID"
-                className="px-3 py-1.5 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] w-44 focus:outline-none focus:border-[#DB2C66]"
+        <div className="flex flex-wrap items-center gap-3">
+          {selectedDoctor && (
+            <div className="flex items-center gap-2">
+              <StatusPill
+                label={selectedDoctor.status}
+                tone={getDoctorStatusTone(selectedDoctor.status)}
               />
-              <button
-                type="submit"
-                className="px-3 py-1.5 rounded-lg bg-[#141418] text-white text-[12px] font-medium tactile-press"
-              >
-                Load
-              </button>
-            </form>
+              {canUpdateStatus && (
+                <>
+                  <label
+                    htmlFor="doctor-status-select"
+                    className="text-[12px] font-medium text-[#52525B]"
+                  >
+                    My Status:
+                  </label>
+                  <select
+                    id="doctor-status-select"
+                    aria-label="Update availability status"
+                    value={selectedDoctor.status}
+                    disabled={updatingStatus}
+                    onChange={(e) =>
+                      void handleStatusChange(
+                        e.target.value as DoctorAvailability,
+                      )
+                    }
+                    className="px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66] disabled:opacity-50"
+                  >
+                    {DOCTOR_STATUS_OPTIONS.map((statusOption) => (
+                      <option key={statusOption} value={statusOption}>
+                        {statusOption}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </div>
           )}
+
         </div>
       </div>
 

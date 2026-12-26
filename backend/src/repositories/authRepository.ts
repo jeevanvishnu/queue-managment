@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { getDatabase } from "../config/db.js";
+import { doctors } from "../models/doctorModel.js";
 import {
   rolePermissions,
   type RolePermission,
@@ -45,6 +46,21 @@ export async function updateUserLastLogin(id: string): Promise<void> {
 export async function findAllRolePermissions(): Promise<RolePermission[]> {
   const db = getDatabase();
   return db.select().from(rolePermissions);
+}
+
+/**
+ * Finds the linked doctor profile ID for a Doctor user account.
+ */
+export async function findDoctorIdByLinkedUserId(
+  userId: string,
+): Promise<string | null> {
+  const db = getDatabase();
+  const rows = await db
+    .select({ id: doctors.id })
+    .from(doctors)
+    .where(eq(doctors.linkedUserId, userId))
+    .limit(1);
+  return rows[0]?.id ?? null;
 }
 
 /**

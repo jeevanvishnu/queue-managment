@@ -6,7 +6,7 @@ import {
   apiPost,
   getApiErrorMessage,
 } from "@/lib/apiClient";
-import type { DoctorProfile, TokenItem } from "@/lib/types";
+import type { DoctorAvailability, DoctorProfile, TokenItem } from "@/lib/types";
 
 export interface DoctorConsoleKpis {
   myWaitingQueue: number;
@@ -29,6 +29,11 @@ export interface CompleteDoctorTokenPayload {
   id: string;
 }
 
+export interface UpdateDoctorConsoleStatusPayload {
+  id: string;
+  status: DoctorAvailability;
+}
+
 export interface DoctorConsoleState {
   doctor: DoctorProfile | null;
   kpis: DoctorConsoleKpis | null;
@@ -37,6 +42,7 @@ export interface DoctorConsoleState {
   doctors: DoctorProfile[];
   loading: boolean;
   completing: boolean;
+  updatingStatus: boolean;
   actionTokenId: string | null;
   error: string | null;
 }
@@ -49,6 +55,7 @@ const initialState: DoctorConsoleState = {
   doctors: [],
   loading: false,
   completing: false,
+  updatingStatus: false,
   actionTokenId: null,
   error: null,
 };
@@ -151,6 +158,29 @@ export const completeDoctorToken = createAsyncThunk<
   },
 );
 
+/**
+ * Updates a doctor's availability status via PATCH /api/doctors/:id.
+ */
+export const updateDoctorConsoleStatus = createAsyncThunk<
+  DoctorProfile,
+  UpdateDoctorConsoleStatusPayload,
+  { rejectValue: string }
+>(
+  "doctorConsole/updateDoctorConsoleStatus",
+  async ({ id, status }, { rejectWithValue }) => {
+    try {
+      return await apiPatch<DoctorProfile, { status: DoctorAvailability }>(
+        `/api/doctors/${id}`,
+        { status },
+      );
+    } catch (error) {
+      return rejectWithValue(
+        getApiErrorMessage(error, "Could not update status. Please try again."),
+      );
+    }
+  },
+);
+
 const doctorConsoleSlice = createSlice({
   name: "doctorConsole",
   initialState,
@@ -213,6 +243,22 @@ const doctorConsoleSlice = createSlice({
       .addCase(completeDoctorToken.rejected, (state, action) => {
         state.completing = false;
         state.error = action.payload ?? "Failed to complete consultation.";
+      })
+      .addCase(updateDoctorConsoleStatus.pending, (state) => {
+        state.updatingStatus = true;
+      })
+      .addCase(updateDoctorConsoleStatus.fulfilled, (state, action) => {
+        state.updatingStatus = false;
+        if (state.doctor && state.doctor.id === action.payload.id) {
+          state.doctor = action.payload;
+        }
+        state.doctors = state.doctors.map((doc) =>
+          doc.id === action.payload.id ? action.payload : doc,
+        );
+      })
+      .addCase(updateDoctorConsoleStatus.rejected, (state, action) => {
+        state.updatingStatus = false;
+        state.error = action.payload ?? "Could not update status.";
       });
   },
 });

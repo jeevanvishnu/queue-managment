@@ -88,9 +88,14 @@ export async function updateDoctor(
       throw new AppError(400, "Validation failed", parsedBody.error.issues);
     }
 
+    if (!req.user) {
+      throw new AppError(401, "Authentication required");
+    }
+
     const updated = await updateDoctorProfile(
       parsedParams.data.id,
       parsedBody.data,
+      { id: req.user.id, role: req.user.role },
     );
     res.status(200).json({
       success: true,
