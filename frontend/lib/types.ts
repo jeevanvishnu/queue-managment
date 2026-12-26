@@ -120,7 +120,16 @@ export interface AdItem {
   cloudinaryUrl: string;
   durationSec: number;
   displayTarget: AdDisplayTarget;
-  adText: string | null;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdBottomTextItem {
+  id: string;
+  text: string;
+  displayTarget: AdDisplayTarget;
   active: boolean;
   sortOrder: number;
   createdAt: string;
@@ -140,7 +149,6 @@ export interface CreateAdPayload {
   cloudinaryUrl: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
-  adText?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -152,7 +160,20 @@ export interface UpdateAdPayload {
   cloudinaryUrl?: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
-  adText?: string | null;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface CreateAdBottomTextPayload {
+  text: string;
+  displayTarget?: AdDisplayTarget;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface UpdateAdBottomTextPayload {
+  text?: string;
+  displayTarget?: AdDisplayTarget;
   active?: boolean;
   sortOrder?: number;
 }
@@ -161,6 +182,7 @@ export interface PublicKioskDisplayPayload {
   displayEnabled: boolean;
   offlineMessage: string;
   ads: AdItem[];
+  bottomTexts: AdBottomTextItem[];
 }
 
 export interface IssuePublicKioskTokenPayload {
@@ -207,6 +229,7 @@ export interface PublicReceptionTvDisplayPayload {
   offlineMessage: string;
   rows: PublicReceptionTvRow[];
   ads: AdItem[];
+  bottomTexts: AdBottomTextItem[];
 }
 
 export interface PublicDoctorTvDisplayPayload {
@@ -214,6 +237,7 @@ export interface PublicDoctorTvDisplayPayload {
   offlineMessage: string;
   rows: PublicDoctorTvRow[];
   ads: AdItem[];
+  bottomTexts: AdBottomTextItem[];
 }
 
 export interface PatientRecord {

@@ -31,7 +31,6 @@ export const ads = pgTable("ads", {
   cloudinaryUrl: varchar("cloudinary_url", { length: 1000 }).notNull(),
   durationSec: integer("duration_sec").notNull().default(10),
   displayTarget: adDisplayTargetEnum("display_target").notNull().default("all"),
-  adText: text("ad_text"),
   active: boolean("active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -40,3 +39,16 @@ export const ads = pgTable("ads", {
 
 export type Ad = typeof ads.$inferSelect;
 export type NewAd = typeof ads.$inferInsert;
+
+export const adBottomTexts = pgTable("ad_bottom_texts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  text: text("text").notNull(),
+  displayTarget: adDisplayTargetEnum("display_target").notNull().default("all"),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type AdBottomText = typeof adBottomTexts.$inferSelect;
+export type NewAdBottomText = typeof adBottomTexts.$inferInsert;

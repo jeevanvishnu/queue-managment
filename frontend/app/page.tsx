@@ -172,7 +172,8 @@ export default function PublicKioskPage() {
   }
 
   const ads = data?.ads ?? [];
-  const hasAds = ads.length > 0;
+  const bottomTexts = data?.bottomTexts ?? [];
+  const hasAds = ads.length > 0 || bottomTexts.length > 0;
 
   return (
     <div
@@ -455,7 +456,7 @@ export default function PublicKioskPage() {
           aria-label="Clinic Promotions"
           className="print:hidden bg-black h-[360px] lg:h-screen lg:sticky lg:top-0 overflow-hidden"
         >
-          <PublicAdCarousel ads={ads} />
+          <PublicAdCarousel ads={ads} bottomTexts={bottomTexts} />
         </aside>
       )}
     </div>

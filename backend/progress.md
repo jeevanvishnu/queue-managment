@@ -27,6 +27,7 @@
 23. Kiosk Token Prefix (`KS`) & Patient / OTP Schema (`patients`, `patient_otps`, `tokens.patientId` FK, Drizzle push, `KS` reserved prefix in `doctorService`, `createNewKioskToken` using `KS01`... in `tokenService`)
 24. Public Kiosk OTP Verification & Returning-Patient Flow (abstracted OTP sender ready for Twilio, unique 4-digit OTP generation in `POST /api/display/kiosk/tokens`, `POST /api/display/kiosk/tokens/verify-otp`, returning verified `(patientName, mobile)` bypasses OTP & increments `visitCount`, `token:created` + `patients:updated` WebSocket broadcasts, Swagger docs)
 25. Admin Patient Details Management (`GET /api/admin/patients` with search & `visitCount`, `PATCH /api/admin/patients/:id`, `DELETE /api/admin/patients/:id`, Admin RBAC protection, `patients:updated` WebSocket broadcast, Swagger docs)
+26. Ads Screen Text Refactor & Bottom Text CRUD (removed `adText` from `ads` table and ad endpoints; added `ad_bottom_texts` table with `displayTarget` screen filtering, Admin CRUD `/api/admin/ads/bottom-texts` with `ads:updated` WebSocket broadcasts, and `bottomTexts` in public display endpoints)
 
 ## In progress
 
@@ -61,5 +62,6 @@
 - Fixed `POST /api/admin/ads/upload` `500 PayloadTooLargeError` by bypassing the global `100kb` `express.json()` middleware in `src/app.ts` for `/api/admin/ads/upload` (allowing its route-level `25mb` raw / `35mb` JSON parsers to run) and mapping `entity.too.large` (`413`) and `entity.parse.failed` (`400`) in `src/middlewares/errorMiddleware.ts`.
 - Implemented Phase 3 Kiosk OTP & Patient Visit Tracking (Slices 23–25): added `patients` and `patient_otps` tables plus nullable `tokens.patientId` FK, reserved `KS` and added `createNewKioskToken` (`KS01`, ...) in `src/service/tokenService.ts`, abstracted OTP dispatch in `src/service/otpService.ts` (returning the 4-digit `otp` in testing mode while ready for Twilio SMS), added `POST /api/display/kiosk/tokens/verify-otp` + returning-patient OTP bypass & `visitCount` increment in `src/service/displayService.ts`, and added Admin-only `/api/admin/patients` CRUD endpoints in `src/routes/adminPatientRoutes.ts` with `patients:updated` WebSocket broadcasts.
 - Fixed Vital Signs token transfer bug (`transferTokenToDoctor` in `src/service/tokenService.ts`): blocked transferring tokens (`400`) when the target doctor's status is `On Break` or `Offline`, and updated Swagger docs in `src/routes/tokenRoutes.ts`.
+- Refactored Ads Management screen text: removed `adText` from `ads` and added `ad_bottom_texts` with Admin CRUD (`/api/admin/ads/bottom-texts`) and `displayTarget`-filtered `bottomTexts` on `/api/display/kiosk`, `/api/display/tv/reception`, and `/api/display/tv/doctor`.
 
 ## Known problems

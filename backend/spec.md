@@ -128,8 +128,18 @@ Per `backend/AGENTS.md`:
 | `cloudinaryUrl` | `varchar` | Cloudinary `secure_url` returned after upload |
 | `durationSec` | `integer` | Display duration in seconds (`3`–`120`, default `10`) |
 | `displayTarget` | `enum` | `'all' | 'kiosk' | 'reception' | 'doctor'` (Display Screen) |
-| `adText` | `text` (nullable) | Ads Screen Text / caption for this advertisement |
 | `active` | `boolean` | Default `true` (`Active` / `Inactive` toggle) |
+| `sortOrder` | `integer` | Default `0` |
+| `createdAt` | `timestamp` | Default `now()` |
+| `updatedAt` | `timestamp` | Default `now()` |
+
+### 2.6b `ad_bottom_texts`
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` (PK) | Default `gen_random_uuid()` |
+| `text` | `text` | Bottom Ads Screen Text (required) |
+| `displayTarget` | `enum` | `'all' | 'kiosk' | 'reception' | 'doctor'` (controls which screens show this text) |
+| `active` | `boolean` | Default `true` |
 | `sortOrder` | `integer` | Default `0` |
 | `createdAt` | `timestamp` | Default `now()` |
 | `updatedAt` | `timestamp` | Default `now()` |
@@ -280,18 +290,26 @@ Per `backend/AGENTS.md`:
 - `POST /api/admin/ads/upload`
   - Uploads an **image or video** directly to **Cloudinary** (`https://api.cloudinary.com/v1_1/<cloud_name>/<resource_type>/upload`) without installing any new npm packages: accepts Express built-in raw/JSON payload, validates image/video MIME type and size, signs the upload using Node.js `crypto` (`CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`), uploads via built-in `fetch` + `FormData`, and returns `{ cloudinaryUrl, cloudinaryPublicId, mediaType }`.
 - `POST /api/admin/ads`
-  - Creates a new advertisement accepting `title`, `mediaType` (`'image' | 'video'`), `cloudinaryUrl`, `cloudinaryPublicId`, `durationSec` (`3`–`120`), `displayTarget` (`'all' | 'kiosk' | 'reception' | 'doctor'`), optional `adText` (Ads Screen Text), and `active` (default `true`). Broadcasts `ads:updated` via WebSocket.
+  - Creates a new advertisement accepting `title`, `mediaType` (`'image' | 'video'`), `cloudinaryUrl`, `cloudinaryPublicId`, `durationSec` (`3`–`120`), `displayTarget` (`'all' | 'kiosk' | 'reception' | 'doctor'`), and `active` (default `true`). Broadcasts `ads:updated` via WebSocket.
 - `PATCH /api/admin/ads/:id`
-  - **Edits** an existing advertisement (`title`, `mediaType`, `cloudinaryUrl`, `cloudinaryPublicId`, `durationSec`, `displayTarget`, `adText`, `active`, `sortOrder`). If `cloudinaryPublicId` changes, destroys the previous asset in Cloudinary via its REST Destroy API. Broadcasts `ads:updated` via WebSocket.
+  - **Edits** an existing advertisement (`title`, `mediaType`, `cloudinaryUrl`, `cloudinaryPublicId`, `durationSec`, `displayTarget`, `active`, `sortOrder`). If `cloudinaryPublicId` changes, destroys the previous asset in Cloudinary via its REST Destroy API. Broadcasts `ads:updated` via WebSocket.
 - `PATCH /api/admin/ads/:id/status`
   - Toggles or sets an advertisement's `active` status (`Active` / `Inactive`) and broadcasts `ads:updated` via WebSocket.
 - `DELETE /api/admin/ads/:id`
   - **Deletes** an advertisement and destroys its asset in Cloudinary (`cloudinaryPublicId`) via the Cloudinary REST Destroy API. Broadcasts `ads:updated` via WebSocket.
+- `GET /api/admin/ads/bottom-texts`
+  - Lists all bottom Ads Screen Text items ordered by `sortOrder ASC, createdAt DESC`, with optional `displayTarget` and `active` query filters.
+- `POST /api/admin/ads/bottom-texts`
+  - Creates a new bottom Ads Screen Text item (`text`, `displayTarget`, `active`, `sortOrder`). Broadcasts `ads:updated` via WebSocket.
+- `PATCH /api/admin/ads/bottom-texts/:id`
+  - Edits an existing bottom Ads Screen Text item (`text`, `displayTarget`, `active`, `sortOrder`). Broadcasts `ads:updated` via WebSocket.
+- `DELETE /api/admin/ads/bottom-texts/:id`
+  - Deletes a bottom Ads Screen Text item. Broadcasts `ads:updated` via WebSocket.
 
 ### 5.4 Public Display Endpoints (`/`, `/reception-token`, `/doctor-token`)
 - `GET /api/display/kiosk`
   - **Always returns `200`** (never `404` when turned off).
-  - Returns `{ displayEnabled, offlineMessage, config, ads }` where `ads` includes only `active = true` ads targeting `'all'` or `'kiosk'`.
+  - Returns `{ displayEnabled, offlineMessage, config, ads, bottomTexts }` where `ads` and `bottomTexts` include only `active = true` items targeting `'all'` or `'kiosk'`.
   - When `kioskDisplayEnabled === false`, the `/` self-service screen renders `offlineMessage` instead of the token form or a `404` error.
 - `POST /api/display/kiosk/tokens`
   - Public self-service token creation for `/`.
@@ -311,10 +329,10 @@ Per `backend/AGENTS.md`:
   - Marks `verifiedAt = now()`, creates the `patients` record (`visitCount = 1`, `lastVisitAt = now()`), creates the `Reception` stage kiosk token (`KS01`, `KS02`, ...) linked to `patientId`, broadcasts `token:created` and `patients:updated` via WebSocket, and returns `201` with `{ requiresOtp: false, token }`.
 - `GET /api/display/tv/reception`
   - **Always returns `200`** (never `404` when turned off).
-  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && receptionTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Reception` tokens (`tokenNumber`, `counter`/`assignedTo`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'reception'`.
+  - Returns `{ displayEnabled, offlineMessage, config, rows, ads, bottomTexts }` where `displayEnabled = tvDisplayEnabled && receptionTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Reception` tokens (`tokenNumber`, `counter`/`assignedTo`, `status`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'reception'`.
 - `GET /api/display/tv/doctor`
   - **Always returns `200`** (never `404` when turned off).
-  - Returns `{ displayEnabled, offlineMessage, config, rows, ads }` where `displayEnabled = tvDisplayEnabled && doctorTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Vital Signs` and `Consultation` tokens (`tokenNumber`, `room`, `doctor`, `status`), and `ads` includes only `active = true` ads targeting `'all'` or `'doctor'`.
+  - Returns `{ displayEnabled, offlineMessage, config, rows, ads, bottomTexts }` where `displayEnabled = tvDisplayEnabled && doctorTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Vital Signs` and `Consultation` tokens (`tokenNumber`, `room`, `doctor`, `status`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'doctor'`.
 
 ---
 

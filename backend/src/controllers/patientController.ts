@@ -54,7 +54,11 @@ export async function getPatients(
   try {
     const parsedQuery = listPatientsQuerySchema.safeParse(req.query);
     if (!parsedQuery.success) {
-      throw new AppError(400, "Invalid query parameters", parsedQuery.error.issues);
+      throw new AppError(
+        400,
+        "Invalid query parameters",
+        parsedQuery.error.issues,
+      );
     }
 
     const result = await getRegisteredPatients(parsedQuery.data.search);

@@ -10,17 +10,22 @@ import { StatusPill } from "@/components/ui/StatusPill";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
   createAdminAd,
+  createAdminBottomText,
   deleteAdminAd,
+  deleteAdminBottomText,
   fetchAdminAds,
+  fetchAdminBottomTexts,
   fetchAdminKioskConfig,
   fetchAdminTvConfig,
   toggleAdminAdStatus,
   updateAdminAd,
+  updateAdminBottomText,
   updateAdminKioskConfig,
   updateAdminTvConfig,
   uploadAdminAdMedia,
 } from "@/lib/store/slices/kioskAdminSlice";
 import type {
+  AdBottomTextItem,
   AdDisplayTarget,
   AdItem,
   AdMediaType,
@@ -96,14 +101,18 @@ export default function KioskManagementPage() {
     kioskConfig,
     tvConfig,
     ads,
+    bottomTexts,
     loadingKiosk,
     loadingTv,
     loadingAds,
+    loadingBottomTexts,
     savingKiosk,
     savingTv,
     uploadingMedia,
     savingAd,
+    savingBottomText,
     mutatingAdIds,
+    mutatingBottomTextIds,
   } = useAppSelector((state) => state.kioskAdmin);
   const { kioskConfigVersion, tvConfigVersion, adsVersion } = useAppSelector(
     (state) => state.realtime,
@@ -143,10 +152,15 @@ export default function KioskManagementPage() {
   const [adCloudinaryPublicId, setAdCloudinaryPublicId] = useState("");
   const [adDuration, setAdDuration] = useState(10);
   const [adDisplayTarget, setAdDisplayTarget] = useState<AdDisplayTarget>("all");
-  const [adText, setAdText] = useState("");
   const [adSortOrder, setAdSortOrder] = useState(0);
   const [adActive, setAdActive] = useState(true);
   const [selectedAdId, setSelectedAdId] = useState<string>("");
+
+  // Bottom Ads Screen Text form state
+  const [editingBottomTextId, setEditingBottomTextId] = useState<string | null>(null);
+  const [bottomTextValue, setBottomTextValue] = useState("");
+  const [bottomTextTarget, setBottomTextTarget] = useState<AdDisplayTarget>("all");
+  const [bottomTextActive, setBottomTextActive] = useState(true);
 
   // Initial data load (GET errors only per AGENTS.md)
   useEffect(() => {
@@ -161,6 +175,11 @@ export default function KioskManagementPage() {
         toast.error(message);
       });
     void dispatch(fetchAdminAds())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+    void dispatch(fetchAdminBottomTexts())
       .unwrap()
       .catch((message: string) => {
         toast.error(message);
@@ -189,6 +208,11 @@ export default function KioskManagementPage() {
   useEffect(() => {
     if (adsVersion === 0) return;
     void dispatch(fetchAdminAds())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+    void dispatch(fetchAdminBottomTexts())
       .unwrap()
       .catch((message: string) => {
         toast.error(message);
@@ -225,7 +249,6 @@ export default function KioskManagementPage() {
     setAdCloudinaryPublicId("");
     setAdDuration(10);
     setAdDisplayTarget("all");
-    setAdText("");
     setAdSortOrder(0);
     setAdActive(true);
   }
@@ -239,7 +262,6 @@ export default function KioskManagementPage() {
     setAdCloudinaryPublicId(ad.cloudinaryPublicId);
     setAdDuration(ad.durationSec);
     setAdDisplayTarget(ad.displayTarget);
-    setAdText(ad.adText ?? "");
     setAdSortOrder(ad.sortOrder);
     setAdActive(ad.active);
   }
@@ -317,7 +339,6 @@ export default function KioskManagementPage() {
 
     const normalizedDuration = Math.min(120, Math.max(3, Number(adDuration) || 10));
     const normalizedSortOrder = Math.max(0, Number(adSortOrder) || 0);
-    const normalizedAdText = adText.trim() ? adText.trim() : null;
 
     if (editingAdId) {
       const promise = dispatch(
@@ -330,7 +351,6 @@ export default function KioskManagementPage() {
             cloudinaryUrl: adCloudinaryUrl,
             durationSec: normalizedDuration,
             displayTarget: adDisplayTarget,
-            adText: normalizedAdText,
             active: adActive,
             sortOrder: normalizedSortOrder,
           },
@@ -361,7 +381,6 @@ export default function KioskManagementPage() {
         cloudinaryUrl: adCloudinaryUrl,
         durationSec: normalizedDuration,
         displayTarget: adDisplayTarget,
-        adText: normalizedAdText,
         active: adActive,
         sortOrder: normalizedSortOrder,
       }),
@@ -409,6 +428,109 @@ export default function KioskManagementPage() {
       }
       if (selectedAdId === ad.id) {
         setSelectedAdId("");
+      }
+    } catch {
+      // Error toast already handled by toast.promise
+    }
+  }
+
+  function resetBottomTextForm() {
+    setEditingBottomTextId(null);
+    setBottomTextValue("");
+    setBottomTextTarget("all");
+    setBottomTextActive(true);
+  }
+
+  function populateBottomTextForEdit(item: AdBottomTextItem) {
+    setEditingBottomTextId(item.id);
+    setBottomTextValue(item.text);
+    setBottomTextTarget(item.displayTarget);
+    setBottomTextActive(item.active);
+  }
+
+  async function handleSubmitBottomText(e: FormEvent) {
+    e.preventDefault();
+    if (!bottomTextValue.trim()) {
+      toast.error("Please enter bottom screen text.");
+      return;
+    }
+
+    if (editingBottomTextId) {
+      const promise = dispatch(
+        updateAdminBottomText({
+          id: editingBottomTextId,
+          payload: {
+            text: bottomTextValue.trim(),
+            displayTarget: bottomTextTarget,
+            active: bottomTextActive,
+          },
+        }),
+      ).unwrap();
+
+      toast.promise(promise, {
+        loading: "Updating screen text...",
+        success: "Screen text updated",
+        error: (err: string) => err,
+      });
+
+      try {
+        await promise;
+        resetBottomTextForm();
+      } catch {
+        // Error toast already handled by toast.promise
+      }
+      return;
+    }
+
+    const promise = dispatch(
+      createAdminBottomText({
+        text: bottomTextValue.trim(),
+        displayTarget: bottomTextTarget,
+        active: bottomTextActive,
+      }),
+    ).unwrap();
+
+    toast.promise(promise, {
+      loading: "Adding screen text...",
+      success: "Screen text added",
+      error: (err: string) => err,
+    });
+
+    try {
+      await promise;
+      resetBottomTextForm();
+    } catch {
+      // Error toast already handled by toast.promise
+    }
+  }
+
+  async function handleToggleBottomText(item: AdBottomTextItem) {
+    const promise = dispatch(
+      updateAdminBottomText({
+        id: item.id,
+        payload: { active: !item.active },
+      }),
+    ).unwrap();
+    toast.promise(promise, {
+      loading: "Updating screen text status...",
+      success: item.active ? "Screen text paused" : "Screen text activated",
+      error: (err: string) => err,
+    });
+    await promise.catch(() => undefined);
+  }
+
+  async function handleDeleteBottomText(item: AdBottomTextItem) {
+    const promise = dispatch(deleteAdminBottomText(item.id)).unwrap();
+    toast.promise(promise, {
+      loading: "Deleting screen text...",
+      success: "Screen text deleted",
+      error: (err: string) => err,
+    });
+
+    try {
+      await promise;
+      if (editingBottomTextId === item.id) {
+        resetBottomTextForm();
       }
     } catch {
       // Error toast already handled by toast.promise
@@ -710,19 +832,6 @@ export default function KioskManagementPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                    Ads Screen Text
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={adText}
-                    onChange={(e) => setAdText(e.target.value)}
-                    placeholder="Optional promotional caption shown with this advertisement"
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66] resize-y"
-                  />
-                </div>
-
                 {adCloudinaryUrl && (
                   <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F0FDFA] text-[#0F766E] text-[12px]">
                     <span className="truncate font-mono">
@@ -891,6 +1000,146 @@ export default function KioskManagementPage() {
                 </div>
               )}
             </section>
+
+            {/* Bottom Ads Screen Text Management */}
+            <section className="bg-white rounded-2xl p-6">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-[18px] font-medium text-[#141418]">
+                    Bottom Screen Text ({bottomTexts.length})
+                  </h2>
+                  <p className="text-[12px] text-[#71717A] mt-0.5">
+                    Shown at the bottom of the selected display screen(s)
+                  </p>
+                </div>
+                {editingBottomTextId && (
+                  <button
+                    type="button"
+                    onClick={resetBottomTextForm}
+                    className="text-[12px] font-medium text-[#DB2C66] hover:underline"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
+
+              <form onSubmit={handleSubmitBottomText} className="space-y-4 mb-6">
+                <div>
+                  <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                    Ads Screen Text
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={bottomTextValue}
+                    onChange={(e) => setBottomTextValue(e.target.value)}
+                    placeholder="e.g., Welcome to Metro Starcare Clinic — Please keep your token ready"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66] resize-y"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <select
+                      value={bottomTextTarget}
+                      onChange={(e) =>
+                        setBottomTextTarget(e.target.value as AdDisplayTarget)
+                      }
+                      aria-label="Select display screen for bottom text"
+                      className="px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                    >
+                      <option value="all">All Displays</option>
+                      <option value="kiosk">Kiosk</option>
+                      <option value="reception">Reception</option>
+                      <option value="doctor">Doctor</option>
+                    </select>
+
+                    <label className="inline-flex items-center gap-2 text-[13px] text-[#52525B] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={bottomTextActive}
+                        onChange={(e) => setBottomTextActive(e.target.checked)}
+                        className="rounded border-[#E4E4E7] accent-[#0D9488]"
+                      />
+                      Active immediately
+                    </label>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={savingBottomText}
+                    className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[13px] font-medium tactile-press"
+                  >
+                    {savingBottomText
+                      ? editingBottomTextId
+                        ? "Updating..."
+                        : "Adding..."
+                      : editingBottomTextId
+                        ? "Update Screen Text"
+                        : "Add Screen Text"}
+                  </button>
+                </div>
+              </form>
+
+              {loadingBottomTexts && bottomTexts.length === 0 ? (
+                <div className="p-6 rounded-xl bg-[#F7F7F8] flex justify-center">
+                  <HeartbeatLoader color="#ec4899" />
+                </div>
+              ) : bottomTexts.length === 0 ? (
+                <div className="p-6 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
+                  No bottom screen texts added yet.
+                </div>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {bottomTexts.map((item) => {
+                    const isMutating = mutatingBottomTextIds.includes(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F7F7F8]"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[14px] font-medium text-[#141418] break-words">
+                            {item.text}
+                          </div>
+                          <div className="text-[12px] text-[#71717A] mt-0.5">
+                            Screen: {AD_DISPLAY_LABELS[item.displayTarget]}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <StatusPill
+                            label={item.active ? "Active" : "Paused"}
+                            tone={item.active ? "positive" : "neutral"}
+                          />
+                          <ToggleButton
+                            checked={item.active}
+                            disabled={isMutating}
+                            ariaLabel={`Toggle bottom text ${item.id}`}
+                            onToggle={() => handleToggleBottomText(item)}
+                          />
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => populateBottomTextForEdit(item)}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#141418] disabled:opacity-50 text-[12px] font-medium text-[#141418]"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isMutating}
+                            onClick={() => handleDeleteBottomText(item)}
+                            className="px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E4E7] hover:border-[#DC2626] disabled:opacity-50 text-[12px] font-medium text-[#DC2626]"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
           </div>
 
           {/* Ad Live Preview */}
@@ -941,11 +1190,6 @@ export default function KioskManagementPage() {
                           {previewAd.durationSec}s
                         </span>
                       </div>
-                      {previewAd.adText && (
-                        <p className="text-[12px] text-white/75 line-clamp-2">
-                          {previewAd.adText}
-                        </p>
-                      )}
                     </div>
                   </>
                 ) : (

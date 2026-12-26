@@ -272,9 +272,7 @@ export async function updateDoctorProfile(
   }
 
   const nextFirstName =
-    input.firstName !== undefined
-      ? input.firstName.trim()
-      : existing.firstName;
+    input.firstName !== undefined ? input.firstName.trim() : existing.firstName;
   const nextLastName =
     input.lastName !== undefined ? input.lastName.trim() : existing.lastName;
   const prevFullName = formatDoctorFullName(existing);

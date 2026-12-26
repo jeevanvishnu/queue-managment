@@ -1,10 +1,14 @@
 import express, { Router } from "express";
 import {
   listAds,
+  listBottomTexts,
   patchAd,
   patchAdStatus,
+  patchBottomText,
   postAd,
+  postBottomText,
   removeAd,
+  removeBottomText,
   uploadAd,
 } from "../controllers/adController.js";
 import { authenticate, requireRole } from "../middlewares/authMiddleware.js";
@@ -105,9 +109,6 @@ router.post(
  *               displayTarget:
  *                 type: string
  *                 enum: [all, kiosk, reception, doctor]
- *               adText:
- *                 type: string
- *                 nullable: true
  *               active:
  *                 type: boolean
  *               sortOrder:
@@ -119,6 +120,123 @@ router.post(
  *         description: Validation error
  */
 router.post("/", postAd);
+
+/**
+ * @openapi
+ * /api/admin/ads/bottom-texts:
+ *   get:
+ *     summary: List all bottom screen text items
+ *     tags: [Admin Ads]
+ *     parameters:
+ *       - in: query
+ *         name: displayTarget
+ *         schema:
+ *           type: string
+ *           enum: [all, kiosk, reception, doctor]
+ *       - in: query
+ *         name: active
+ *         schema:
+ *           type: boolean
+ *     responses:
+ *       200:
+ *         description: List of bottom screen text items
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Insufficient role permissions
+ */
+router.get("/bottom-texts", listBottomTexts);
+
+/**
+ * @openapi
+ * /api/admin/ads/bottom-texts:
+ *   post:
+ *     summary: Create a new bottom screen text item
+ *     tags: [Admin Ads]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [text]
+ *             properties:
+ *               text:
+ *                 type: string
+ *               displayTarget:
+ *                 type: string
+ *                 enum: [all, kiosk, reception, doctor]
+ *               active:
+ *                 type: boolean
+ *               sortOrder:
+ *                 type: integer
+ *     responses:
+ *       201:
+ *         description: Created bottom screen text item
+ *       400:
+ *         description: Validation error
+ */
+router.post("/bottom-texts", postBottomText);
+
+/**
+ * @openapi
+ * /api/admin/ads/bottom-texts/{id}:
+ *   patch:
+ *     summary: Update an existing bottom screen text item
+ *     tags: [Admin Ads]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               text:
+ *                 type: string
+ *               displayTarget:
+ *                 type: string
+ *                 enum: [all, kiosk, reception, doctor]
+ *               active:
+ *                 type: boolean
+ *               sortOrder:
+ *                 type: integer
+ *     responses:
+ *       200:
+ *         description: Updated bottom screen text item
+ *       400:
+ *         description: Validation error
+ *       404:
+ *         description: Bottom screen text not found
+ */
+router.patch("/bottom-texts/:id", patchBottomText);
+
+/**
+ * @openapi
+ * /api/admin/ads/bottom-texts/{id}:
+ *   delete:
+ *     summary: Delete a bottom screen text item
+ *     tags: [Admin Ads]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Deleted bottom screen text item
+ *       404:
+ *         description: Bottom screen text not found
+ */
+router.delete("/bottom-texts/:id", removeBottomText);
 
 /**
  * @openapi

@@ -5,14 +5,24 @@ import {
 } from "../config/cloudinary.js";
 import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
-import type { Ad, AdDisplayTarget, AdMediaType } from "../models/adModel.js";
+import type {
+  Ad,
+  AdBottomText,
+  AdDisplayTarget,
+  AdMediaType,
+} from "../models/adModel.js";
 import {
   type FindAdsFilters,
   createAd,
+  createBottomText,
   deleteAdById,
+  deleteBottomTextById,
   findAdById,
   findAds,
+  findBottomTextById,
+  findBottomTexts,
   updateAdById,
+  updateBottomTextById,
 } from "../repositories/adRepository.js";
 
 const MAX_AD_MEDIA_BYTES = 100 * 1024 * 1024;
@@ -24,7 +34,6 @@ export interface CreateAdInput {
   cloudinaryUrl: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
-  adText?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -36,7 +45,20 @@ export interface UpdateAdInput {
   cloudinaryUrl?: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
-  adText?: string | null;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface CreateBottomTextInput {
+  text: string;
+  displayTarget?: AdDisplayTarget;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface UpdateBottomTextInput {
+  text?: string;
+  displayTarget?: AdDisplayTarget;
   active?: boolean;
   sortOrder?: number;
 }
@@ -92,7 +114,6 @@ export async function createAdRecord(input: CreateAdInput): Promise<Ad> {
     cloudinaryUrl: input.cloudinaryUrl,
     durationSec: input.durationSec ?? 10,
     displayTarget: input.displayTarget ?? "all",
-    adText: input.adText ?? null,
     active: input.active ?? true,
     sortOrder: input.sortOrder ?? 0,
   });
@@ -177,5 +198,76 @@ export async function deleteAdRecord(id: string): Promise<Ad> {
   }
 
   broadcastEvent("ads:updated", { action: "deleted", adId: deleted.id });
+  return deleted;
+}
+
+/**
+ * Lists bottom screen text items with optional displayTarget and active filters.
+ */
+export async function getBottomTexts(
+  filters: FindAdsFilters = {},
+): Promise<AdBottomText[]> {
+  return findBottomTexts(filters);
+}
+
+/**
+ * Creates a new bottom screen text item and broadcasts ads:updated.
+ */
+export async function createBottomTextRecord(
+  input: CreateBottomTextInput,
+): Promise<AdBottomText> {
+  const created = await createBottomText({
+    text: input.text,
+    displayTarget: input.displayTarget ?? "all",
+    active: input.active ?? true,
+    sortOrder: input.sortOrder ?? 0,
+  });
+
+  broadcastEvent("ads:updated", {
+    action: "created",
+    adId: created.id,
+  });
+  return created;
+}
+
+/**
+ * Updates an existing bottom screen text item and broadcasts ads:updated.
+ */
+export async function updateBottomTextRecord(
+  id: string,
+  input: UpdateBottomTextInput,
+): Promise<AdBottomText> {
+  const existing = await findBottomTextById(id);
+  if (!existing) {
+    throw new AppError(404, "Bottom screen text not found");
+  }
+
+  const updated = await updateBottomTextById(id, input);
+  if (!updated) {
+    throw new AppError(404, "Bottom screen text not found");
+  }
+
+  broadcastEvent("ads:updated", {
+    action: "updated",
+    adId: updated.id,
+  });
+  return updated;
+}
+
+/**
+ * Deletes a bottom screen text item and broadcasts ads:updated.
+ */
+export async function deleteBottomTextRecord(
+  id: string,
+): Promise<AdBottomText> {
+  const deleted = await deleteBottomTextById(id);
+  if (!deleted) {
+    throw new AppError(404, "Bottom screen text not found");
+  }
+
+  broadcastEvent("ads:updated", {
+    action: "deleted",
+    adId: deleted.id,
+  });
   return deleted;
 }

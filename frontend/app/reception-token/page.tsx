@@ -51,7 +51,8 @@ export default function ReceptionTokenPage() {
 
   const rows = reception?.rows ?? [];
   const ads = reception?.ads ?? [];
-  const hasAds = ads.length > 0;
+  const bottomTexts = reception?.bottomTexts ?? [];
+  const hasAds = ads.length > 0 || bottomTexts.length > 0;
 
   return (
     <div className="min-h-screen w-full flex flex-col bg-white">
@@ -119,7 +120,7 @@ export default function ReceptionTokenPage() {
             aria-label="Clinic Promotions"
             className="bg-black h-[360px] lg:h-full overflow-hidden"
           >
-            <PublicAdCarousel ads={ads} />
+            <PublicAdCarousel ads={ads} bottomTexts={bottomTexts} />
           </aside>
         )}
       </div>

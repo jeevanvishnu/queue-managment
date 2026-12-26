@@ -72,6 +72,21 @@ body {
   animation: heartbeat-pulse 1.35s linear infinite;
 }
 
+@keyframes ad-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-ad-marquee {
+  display: inline-flex;
+  width: max-content;
+  animation: ad-marquee 22s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tactile-press,
   * {

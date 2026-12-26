@@ -9,11 +9,14 @@ import {
   apiUploadBinary,
 } from "@/lib/apiClient";
 import type {
+  AdBottomTextItem,
   AdDisplayTarget,
   AdItem,
   AdminKioskSettings,
   AdminTvSettings,
+  CreateAdBottomTextPayload,
   CreateAdPayload,
+  UpdateAdBottomTextPayload,
   UpdateAdPayload,
   UpdateKioskConfigPayload,
   UpdateTvConfigPayload,
@@ -29,14 +32,18 @@ export interface KioskAdminState {
   kioskConfig: AdminKioskSettings | null;
   tvConfig: AdminTvSettings | null;
   ads: AdItem[];
+  bottomTexts: AdBottomTextItem[];
   loadingKiosk: boolean;
   loadingTv: boolean;
   loadingAds: boolean;
+  loadingBottomTexts: boolean;
   savingKiosk: boolean;
   savingTv: boolean;
   uploadingMedia: boolean;
   savingAd: boolean;
+  savingBottomText: boolean;
   mutatingAdIds: string[];
+  mutatingBottomTextIds: string[];
   error: string | null;
 }
 
@@ -44,14 +51,18 @@ const initialState: KioskAdminState = {
   kioskConfig: null,
   tvConfig: null,
   ads: [],
+  bottomTexts: [],
   loadingKiosk: false,
   loadingTv: false,
   loadingAds: false,
+  loadingBottomTexts: false,
   savingKiosk: false,
   savingTv: false,
   uploadingMedia: false,
   savingAd: false,
+  savingBottomText: false,
   mutatingAdIds: [],
+  mutatingBottomTextIds: [],
   error: null,
 };
 
@@ -260,7 +271,9 @@ export const deleteAdminAd = createAsyncThunk<
   }
 });
 
-function sortAds(items: AdItem[]): AdItem[] {
+function sortAds<T extends { sortOrder: number; createdAt: string }>(
+  items: T[],
+): T[] {
   return [...items].sort((a, b) => {
     if (a.sortOrder !== b.sortOrder) {
       return a.sortOrder - b.sortOrder;
@@ -268,6 +281,100 @@ function sortAds(items: AdItem[]): AdItem[] {
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 }
+
+/**
+ * Lists all bottom screen text items from GET /api/admin/ads/bottom-texts.
+ */
+export const fetchAdminBottomTexts = createAsyncThunk<
+  AdBottomTextItem[],
+  FetchAdminAdsParams | void,
+  { rejectValue: string }
+>("kioskAdmin/fetchBottomTexts", async (params, { rejectWithValue }) => {
+  try {
+    return await apiGet<AdBottomTextItem[]>("/api/admin/ads/bottom-texts", {
+      params: params
+        ? {
+            displayTarget: params.displayTarget,
+            active: params.active,
+          }
+        : undefined,
+    });
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not load bottom screen texts. Please try again.",
+      ),
+    );
+  }
+});
+
+/**
+ * Creates a new bottom screen text item via POST /api/admin/ads/bottom-texts.
+ */
+export const createAdminBottomText = createAsyncThunk<
+  AdBottomTextItem,
+  CreateAdBottomTextPayload,
+  { rejectValue: string }
+>("kioskAdmin/createBottomText", async (payload, { rejectWithValue }) => {
+  try {
+    return await apiPost<AdBottomTextItem, CreateAdBottomTextPayload>(
+      "/api/admin/ads/bottom-texts",
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not create bottom screen text. Please try again.",
+      ),
+    );
+  }
+});
+
+/**
+ * Updates an existing bottom screen text item via PATCH /api/admin/ads/bottom-texts/:id.
+ */
+export const updateAdminBottomText = createAsyncThunk<
+  AdBottomTextItem,
+  { id: string; payload: UpdateAdBottomTextPayload },
+  { rejectValue: string }
+>("kioskAdmin/updateBottomText", async ({ id, payload }, { rejectWithValue }) => {
+  try {
+    return await apiPatch<AdBottomTextItem, UpdateAdBottomTextPayload>(
+      `/api/admin/ads/bottom-texts/${id}`,
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not update bottom screen text. Please try again.",
+      ),
+    );
+  }
+});
+
+/**
+ * Deletes a bottom screen text item via DELETE /api/admin/ads/bottom-texts/:id.
+ */
+export const deleteAdminBottomText = createAsyncThunk<
+  string,
+  string,
+  { rejectValue: string }
+>("kioskAdmin/deleteBottomText", async (id, { rejectWithValue }) => {
+  try {
+    await apiDelete<AdBottomTextItem>(`/api/admin/ads/bottom-texts/${id}`);
+    return id;
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not delete bottom screen text. Please try again.",
+      ),
+    );
+  }
+});
 
 const kioskAdminSlice = createSlice({
   name: "kioskAdmin",
@@ -409,6 +516,71 @@ const kioskAdminSlice = createSlice({
           (id) => id !== action.meta.arg,
         );
         state.error = action.payload ?? "Could not delete advertisement.";
+      })
+      .addCase(fetchAdminBottomTexts.pending, (state) => {
+        state.loadingBottomTexts = true;
+        state.error = null;
+      })
+      .addCase(fetchAdminBottomTexts.fulfilled, (state, action) => {
+        state.loadingBottomTexts = false;
+        state.bottomTexts = sortAds(action.payload);
+      })
+      .addCase(fetchAdminBottomTexts.rejected, (state, action) => {
+        state.loadingBottomTexts = false;
+        state.error = action.payload ?? "Could not load bottom screen texts.";
+      })
+      .addCase(createAdminBottomText.pending, (state) => {
+        state.savingBottomText = true;
+        state.error = null;
+      })
+      .addCase(createAdminBottomText.fulfilled, (state, action) => {
+        state.savingBottomText = false;
+        state.bottomTexts = sortAds([action.payload, ...state.bottomTexts]);
+      })
+      .addCase(createAdminBottomText.rejected, (state, action) => {
+        state.savingBottomText = false;
+        state.error = action.payload ?? "Could not create bottom screen text.";
+      })
+      .addCase(updateAdminBottomText.pending, (state, action) => {
+        state.savingBottomText = true;
+        state.mutatingBottomTextIds.push(action.meta.arg.id);
+        state.error = null;
+      })
+      .addCase(updateAdminBottomText.fulfilled, (state, action) => {
+        state.savingBottomText = false;
+        state.mutatingBottomTextIds = state.mutatingBottomTextIds.filter(
+          (id) => id !== action.meta.arg.id,
+        );
+        state.bottomTexts = sortAds(
+          state.bottomTexts.map((item) =>
+            item.id === action.payload.id ? action.payload : item,
+          ),
+        );
+      })
+      .addCase(updateAdminBottomText.rejected, (state, action) => {
+        state.savingBottomText = false;
+        state.mutatingBottomTextIds = state.mutatingBottomTextIds.filter(
+          (id) => id !== action.meta.arg.id,
+        );
+        state.error = action.payload ?? "Could not update bottom screen text.";
+      })
+      .addCase(deleteAdminBottomText.pending, (state, action) => {
+        state.mutatingBottomTextIds.push(action.meta.arg);
+        state.error = null;
+      })
+      .addCase(deleteAdminBottomText.fulfilled, (state, action) => {
+        state.mutatingBottomTextIds = state.mutatingBottomTextIds.filter(
+          (id) => id !== action.payload,
+        );
+        state.bottomTexts = state.bottomTexts.filter(
+          (item) => item.id !== action.payload,
+        );
+      })
+      .addCase(deleteAdminBottomText.rejected, (state, action) => {
+        state.mutatingBottomTextIds = state.mutatingBottomTextIds.filter(
+          (id) => id !== action.meta.arg,
+        );
+        state.error = action.payload ?? "Could not delete bottom screen text.";
       });
   },
 });

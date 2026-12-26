@@ -91,7 +91,9 @@ export async function createPatient(data: NewPatient): Promise<Patient> {
 /**
  * Increments a patient's visitCount by 1 and updates lastVisitAt.
  */
-export async function incrementPatientVisit(id: string): Promise<Patient | null> {
+export async function incrementPatientVisit(
+  id: string,
+): Promise<Patient | null> {
   const db = getDatabase();
   const now = new Date();
   const [updated] = await db
@@ -145,9 +147,7 @@ export async function findActiveOtpCodes(now: Date): Promise<string[]> {
   const rows = await db
     .select({ otpCode: patientOtps.otpCode })
     .from(patientOtps)
-    .where(
-      and(isNull(patientOtps.verifiedAt), gt(patientOtps.expiresAt, now)),
-    );
+    .where(and(isNull(patientOtps.verifiedAt), gt(patientOtps.expiresAt, now)));
   return rows.map((row) => row.otpCode);
 }
 

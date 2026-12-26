@@ -47,11 +47,7 @@ const updateDoctorBodySchema = z
       .trim()
       .min(1, "First name cannot be empty")
       .optional(),
-    lastName: z
-      .string()
-      .trim()
-      .min(1, "Last name cannot be empty")
-      .optional(),
+    lastName: z.string().trim().min(1, "Last name cannot be empty").optional(),
     qualification: z
       .string()
       .trim()

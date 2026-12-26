@@ -1,8 +1,11 @@
 import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
-import type { Ad } from "../models/adModel.js";
+import type { Ad, AdBottomText } from "../models/adModel.js";
 import type { Token, VisitType } from "../models/tokenModel.js";
-import { findActiveAdsForTargets } from "../repositories/adRepository.js";
+import {
+  findActiveAdsForTargets,
+  findActiveBottomTextsForTargets,
+} from "../repositories/adRepository.js";
 import {
   type PublicDoctorTvRow,
   type PublicReceptionTvRow,
@@ -22,6 +25,7 @@ export interface PublicKioskDisplayDto {
   displayEnabled: boolean;
   offlineMessage: string;
   ads: Ad[];
+  bottomTexts: AdBottomText[];
 }
 
 export interface CreatePublicKioskTokenInput {
@@ -52,15 +56,17 @@ export type PublicKioskTokenResponse =
  * Returns public self-service kiosk configuration, offline message, and active kiosk ads.
  */
 export async function getPublicKioskDisplay(): Promise<PublicKioskDisplayDto> {
-  const [settings, kioskAds] = await Promise.all([
+  const [settings, kioskAds, bottomTexts] = await Promise.all([
     getOrCreateDisplaySettings(),
     findActiveAdsForTargets(["all", "kiosk"]),
+    findActiveBottomTextsForTargets(["all", "kiosk"]),
   ]);
 
   return {
     displayEnabled: settings.kioskDisplayEnabled,
     offlineMessage: settings.kioskOfflineMessage,
     ads: kioskAds,
+    bottomTexts,
   };
 }
 
@@ -69,6 +75,7 @@ export interface PublicReceptionTvDisplayDto {
   offlineMessage: string;
   rows: PublicReceptionTvRow[];
   ads: Ad[];
+  bottomTexts: AdBottomText[];
 }
 
 export interface PublicDoctorTvDisplayDto {
@@ -76,6 +83,7 @@ export interface PublicDoctorTvDisplayDto {
   offlineMessage: string;
   rows: PublicDoctorTvRow[];
   ads: Ad[];
+  bottomTexts: AdBottomText[];
 }
 
 /**
@@ -86,10 +94,13 @@ export async function getPublicReceptionTvDisplay(): Promise<PublicReceptionTvDi
   const displayEnabled =
     settings.tvDisplayEnabled && settings.receptionTvEnabled;
 
-  const [rows, receptionAds] = await Promise.all([
+  const [rows, receptionAds, bottomTexts] = await Promise.all([
     displayEnabled ? findPublicReceptionTvRows() : Promise.resolve([]),
     displayEnabled
       ? findActiveAdsForTargets(["all", "reception"])
+      : Promise.resolve([]),
+    displayEnabled
+      ? findActiveBottomTextsForTargets(["all", "reception"])
       : Promise.resolve([]),
   ]);
 
@@ -98,6 +109,7 @@ export async function getPublicReceptionTvDisplay(): Promise<PublicReceptionTvDi
     offlineMessage: settings.tvOfflineMessage,
     rows,
     ads: receptionAds,
+    bottomTexts,
   };
 }
 
@@ -108,10 +120,13 @@ export async function getPublicDoctorTvDisplay(): Promise<PublicDoctorTvDisplayD
   const settings = await getOrCreateDisplaySettings();
   const displayEnabled = settings.tvDisplayEnabled && settings.doctorTvEnabled;
 
-  const [rows, doctorAds] = await Promise.all([
+  const [rows, doctorAds, bottomTexts] = await Promise.all([
     displayEnabled ? findPublicDoctorTvRows() : Promise.resolve([]),
     displayEnabled
       ? findActiveAdsForTargets(["all", "doctor"])
+      : Promise.resolve([]),
+    displayEnabled
+      ? findActiveBottomTextsForTargets(["all", "doctor"])
       : Promise.resolve([]),
   ]);
 
@@ -120,6 +135,7 @@ export async function getPublicDoctorTvDisplay(): Promise<PublicDoctorTvDisplayD
     offlineMessage: settings.tvOfflineMessage,
     rows,
     ads: doctorAds,
+    bottomTexts,
   };
 }
 

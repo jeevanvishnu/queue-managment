@@ -3,10 +3,14 @@ import { z } from "zod";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import {
   createAdRecord,
+  createBottomTextRecord,
   deleteAdRecord,
+  deleteBottomTextRecord,
   getAds,
+  getBottomTexts,
   updateAdRecord,
   updateAdStatus,
+  updateBottomTextRecord,
   uploadAdMedia,
 } from "../service/adService.js";
 
@@ -43,7 +47,6 @@ const createAdBodySchema = z.object({
     .max(1000),
   durationSec: z.number().int().min(3).max(120).optional(),
   displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
-  adText: z.string().trim().max(1000).nullable().optional(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).optional(),
 });
@@ -56,12 +59,34 @@ const updateAdBodySchema = z
     cloudinaryUrl: z.string().trim().url().max(1000).optional(),
     durationSec: z.number().int().min(3).max(120).optional(),
     displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
-    adText: z.string().trim().max(1000).nullable().optional(),
     active: z.boolean().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one advertisement field must be provided",
+  });
+
+const createBottomTextBodySchema = z.object({
+  text: z.string().trim().min(1, "Screen text is required").max(1000),
+  displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
+  active: z.boolean().optional(),
+  sortOrder: z.number().int().min(0).optional(),
+});
+
+const updateBottomTextBodySchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .min(1, "Screen text cannot be empty")
+      .max(1000)
+      .optional(),
+    displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
+    active: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one bottom screen text field must be provided",
   });
 
 const updateAdStatusBodySchema = z.object({
@@ -257,6 +282,110 @@ export async function removeAd(
     }
 
     const deleted = await deleteAdRecord(parsedParams.data.id);
+    res.status(200).json({
+      success: true,
+      data: deleted,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Lists all bottom screen text items with optional displayTarget and active filters.
+ */
+export async function listBottomTexts(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedQuery = listAdsQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      throw new AppError(400, "Validation failed", parsedQuery.error.issues);
+    }
+
+    const items = await getBottomTexts(parsedQuery.data);
+    res.status(200).json({
+      success: true,
+      data: items,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Creates a new bottom screen text item.
+ */
+export async function postBottomText(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedBody = createBottomTextBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const created = await createBottomTextRecord(parsedBody.data);
+    res.status(201).json({
+      success: true,
+      data: created,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Updates an existing bottom screen text item.
+ */
+export async function patchBottomText(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = adIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const parsedBody = updateBottomTextBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const updated = await updateBottomTextRecord(
+      parsedParams.data.id,
+      parsedBody.data,
+    );
+    res.status(200).json({
+      success: true,
+      data: updated,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Deletes a bottom screen text item.
+ */
+export async function removeBottomText(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = adIdParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const deleted = await deleteBottomTextRecord(parsedParams.data.id);
     res.status(200).json({
       success: true,
       data: deleted,
