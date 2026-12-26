@@ -29,7 +29,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-[#F7F7F8] text-[#141418]" suppressHydrationWarning>
         <StoreProvider>
           <ClinicProvider>{children}</ClinicProvider>
-          <Toaster position="top-right" richColors closeButton />
+          <Toaster
+            position="top-right"
+            richColors
+            closeButton
+            toastOptions={{
+              classNames: {
+                toast: "pr-10!",
+                closeButton: "left-auto! right-3! top-1/2! -translate-y-1/2! translate-x-0!",
+              },
+            }}
+          />
         </StoreProvider>
       </body>
     </html>

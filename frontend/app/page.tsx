@@ -340,7 +340,7 @@ export default function PublicKioskPage() {
                   htmlFor="patient-mobile"
                   className="block text-[12px] font-medium text-[#52525B] mb-1.5"
                 >
-                  Mobile No (optional)
+                  Mobile No
                 </label>
                 <input
                   id="patient-mobile"
