@@ -8,7 +8,10 @@ import {
   type AuthUser,
 } from "@/lib/apiClient";
 import type { EffectivePermission } from "@/lib/types";
-import type { RolePermissionsEventPayload } from "@/lib/wsClient";
+import type {
+  RolePermissionsEventPayload,
+  UserStationUpdatedEventPayload,
+} from "@/lib/wsClient";
 
 export interface LoginCredentials {
   email: string;
@@ -121,6 +124,14 @@ const authSlice = createSlice({
           : perm,
       );
     },
+    applyUserStationUpdate(
+      state,
+      action: { payload: UserStationUpdatedEventPayload },
+    ) {
+      if (state.user && state.user.id === action.payload.id) {
+        state.user.assignedStation = action.payload.assignedStation;
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -179,6 +190,10 @@ const authSlice = createSlice({
   },
 });
 
-export const { clearAuthError, clearSession, applyRolePermissionUpdate } =
-  authSlice.actions;
+export const {
+  clearAuthError,
+  clearSession,
+  applyRolePermissionUpdate,
+  applyUserStationUpdate,
+} = authSlice.actions;
 export const authReducer = authSlice.reducer;

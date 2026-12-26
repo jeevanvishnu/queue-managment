@@ -42,7 +42,11 @@ router.use(authenticate);
  *       403:
  *         description: Insufficient role permissions
  */
-router.get("/", requireAnyPermission("perm-4", "perm-5"), getDoctors);
+router.get(
+  "/",
+  requireAnyPermission("perm-2", "perm-3", "perm-4", "perm-5"),
+  getDoctors,
+);
 
 /**
  * @openapi

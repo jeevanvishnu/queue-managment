@@ -1,4 +1,4 @@
-import { and, eq, like, type SQL } from "drizzle-orm";
+import { and, eq, inArray, like, type SQL } from "drizzle-orm";
 import { getDatabase } from "../config/db.js";
 import {
   tokens,
@@ -101,6 +101,33 @@ export async function findInProgressTokensByScope(
     .select()
     .from(tokens)
     .where(and(...conditions));
+}
+
+/**
+ * Updates assignedTo on active (non-completed) tokens in a stage when a station/room is renamed.
+ */
+export async function updateAssignedToForStageStation(
+  stage: TokenStage,
+  previousStation: string,
+  nextStation: string,
+): Promise<Token[]> {
+  const db = getDatabase();
+  return db
+    .update(tokens)
+    .set({ assignedTo: nextStation })
+    .where(
+      and(
+        eq(tokens.stage, stage),
+        eq(tokens.assignedTo, previousStation),
+        inArray(tokens.status, [
+          "Waiting",
+          "In Progress",
+          "On Hold",
+          "Delayed",
+        ]),
+      ),
+    )
+    .returning();
 }
 
 /**

@@ -3,7 +3,10 @@
 import { useEffect } from "react";
 import { createClinicWsClient } from "@/lib/wsClient";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
-import { applyRolePermissionUpdate } from "@/lib/store/slices/authSlice";
+import {
+  applyRolePermissionUpdate,
+  applyUserStationUpdate,
+} from "@/lib/store/slices/authSlice";
 import {
   handleWsMessage,
   resetRealtimeState,
@@ -36,6 +39,8 @@ export function RealtimeBridge() {
         dispatch(handleWsMessage(message));
         if (message.event === "role_permissions:updated") {
           dispatch(applyRolePermissionUpdate(message.payload));
+        } else if (message.event === "user:station_updated") {
+          dispatch(applyUserStationUpdate(message.payload));
         }
       },
     });

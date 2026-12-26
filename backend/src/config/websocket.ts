@@ -61,6 +61,12 @@ export interface PatientsUpdatedEventPayload {
   patientId: string;
 }
 
+export interface UserStationUpdatedEventPayload {
+  id: string;
+  role: string;
+  assignedStation: string;
+}
+
 export interface WebSocketEventPayloads {
   "token:created": TokenEventPayload;
   "token:stage_changed": TokenEventPayload;
@@ -76,6 +82,7 @@ export interface WebSocketEventPayloads {
   "tv:config_updated": TvConfigEventPayload;
   "ads:updated": AdsUpdatedEventPayload;
   "patients:updated": PatientsUpdatedEventPayload;
+  "user:station_updated": UserStationUpdatedEventPayload;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;

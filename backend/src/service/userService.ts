@@ -7,6 +7,7 @@ import {
   formatDoctorFullName,
   generateUniqueDoctorTokenPrefix,
 } from "./doctorService.js";
+import { syncStageStationTokens } from "./tokenService.js";
 import {
   createLinkedDoctor,
   createUser,
@@ -198,6 +199,34 @@ export async function updateStaffUser(
       status: syncedDoctor.status,
       room: syncedDoctor.room,
     });
+  }
+
+  if (updated.assignedStation !== existing.assignedStation) {
+    broadcastEvent("user:station_updated", {
+      id: updated.id,
+      role: updated.role,
+      assignedStation: updated.assignedStation,
+    });
+
+    if (
+      updated.role === "Vitals Nurse" &&
+      updated.assignedStation !== "All Stations"
+    ) {
+      await syncStageStationTokens(
+        "Vital Signs",
+        existing.assignedStation,
+        updated.assignedStation,
+      );
+    } else if (
+      updated.role === "Receptionist" &&
+      updated.assignedStation !== "All Stations"
+    ) {
+      await syncStageStationTokens(
+        "Reception",
+        existing.assignedStation,
+        updated.assignedStation,
+      );
+    }
   }
 
   return updated;

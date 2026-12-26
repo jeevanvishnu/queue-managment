@@ -27,6 +27,12 @@ export interface RolePermissionsEventPayload {
   doctorEnabled: boolean;
 }
 
+export interface UserStationUpdatedEventPayload {
+  id: string;
+  role: string;
+  assignedStation: string;
+}
+
 export interface WebSocketEventPayloads {
   "token:created": TokenEventPayload;
   "token:stage_changed": TokenEventPayload;
@@ -42,6 +48,7 @@ export interface WebSocketEventPayloads {
   "tv:config_updated": Record<string, unknown>;
   "ads:updated": Record<string, unknown>;
   "patients:updated": Record<string, unknown>;
+  "user:station_updated": UserStationUpdatedEventPayload;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;
@@ -80,6 +87,7 @@ const VALID_EVENT_NAMES = new Set<string>([
   "tv:config_updated",
   "ads:updated",
   "patients:updated",
+  "user:station_updated",
 ]);
 
 const BASE_RECONNECT_MS = 1000;

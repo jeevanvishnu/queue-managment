@@ -23,6 +23,7 @@ import {
   findTokenById,
   findTokenByNumberAndDate,
   findTokenNumbersByPrefixAndDate,
+  updateAssignedToForStageStation,
   updateTokenStageById,
 } from "../repositories/tokenRepository.js";
 
@@ -362,14 +363,17 @@ export async function callToken(
     }
   }
 
+  const trimmedCallerStation = callerStation?.trim();
+  const shouldUseCallerStation =
+    (existing.stage === "Vital Signs" || existing.stage === "Reception") &&
+    Boolean(trimmedCallerStation) &&
+    trimmedCallerStation !== "All Stations";
+
   const effectiveAssignedTo =
     assignedTo !== undefined
       ? assignedTo.trim()
-      : existing.stage === "Vital Signs" &&
-          callerStation &&
-          callerStation.trim() !== "" &&
-          callerStation !== "All Stations"
-        ? callerStation.trim()
+      : shouldUseCallerStation
+        ? trimmedCallerStation
         : undefined;
 
   const updated = await updateTokenStageById(id, {
@@ -406,6 +410,31 @@ export async function callToken(
   }
 
   return updated;
+}
+
+/**
+ * Synchronizes active tokens' assignedTo when a Vitals Nurse or Receptionist station/room is renamed.
+ */
+export async function syncStageStationTokens(
+  stage: TokenStage,
+  previousStation: string,
+  nextStation: string,
+): Promise<void> {
+  const trimmedPrev = previousStation.trim();
+  const trimmedNext = nextStation.trim();
+  if (!trimmedPrev || !trimmedNext || trimmedPrev === trimmedNext) {
+    return;
+  }
+
+  const updatedTokens = await updateAssignedToForStageStation(
+    stage,
+    trimmedPrev,
+    trimmedNext,
+  );
+
+  for (const token of updatedTokens) {
+    broadcastEvent("token:status_changed", toTokenEventPayload(token));
+  }
 }
 
 /**
