@@ -9,7 +9,22 @@ import {
   findPatients,
   updatePatientById,
 } from "../repositories/patientRepository.js";
-import { normalizePhone } from "./otpService.js";
+
+const UAE_MOBILE_REGEX = /^\+9715\d{8}$/;
+
+/**
+ * Normalizes a mobile number by trimming and removing whitespace.
+ */
+export function normalizePhone(phone: string): string {
+  return phone.trim().replace(/\s+/g, "");
+}
+
+/**
+ * Validates that a phone number is a UAE mobile number (+971 followed by 5 and 8 digits).
+ */
+export function isValidUaeMobile(phone: string): boolean {
+  return UAE_MOBILE_REGEX.test(normalizePhone(phone));
+}
 
 export interface RegisteredPatientsListDto {
   totalCount: number;

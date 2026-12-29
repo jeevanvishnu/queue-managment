@@ -27,17 +27,5 @@ export const patients = pgTable(
   ],
 );
 
-export const patientOtps = pgTable("patient_otps", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  patientName: varchar("patient_name", { length: 255 }).notNull(),
-  phone: varchar("phone", { length: 64 }).notNull(),
-  otpCode: varchar("otp_code", { length: 4 }).notNull(),
-  expiresAt: timestamp("expires_at").notNull(),
-  verifiedAt: timestamp("verified_at"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-});
-
 export type Patient = typeof patients.$inferSelect;
 export type NewPatient = typeof patients.$inferInsert;
-export type PatientOtp = typeof patientOtps.$inferSelect;
-export type NewPatientOtp = typeof patientOtps.$inferInsert;

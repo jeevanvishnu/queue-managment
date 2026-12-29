@@ -137,7 +137,6 @@ async function resetAndSeed(): Promise<void> {
   await db.execute(sql`
     TRUNCATE TABLE
       tokens,
-      patient_otps,
       patients,
       doctors,
       users,

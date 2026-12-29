@@ -18,7 +18,7 @@ import {
   findPatientByNameAndPhone,
   incrementPatientVisit,
 } from "../repositories/patientRepository.js";
-import { issueKioskOtp, normalizePhone, verifyKioskOtp } from "./otpService.js";
+import { isValidUaeMobile, normalizePhone } from "./patientService.js";
 import { createNewKioskToken } from "./tokenService.js";
 
 export interface PublicKioskDisplayDto {
@@ -30,27 +30,13 @@ export interface PublicKioskDisplayDto {
 
 export interface CreatePublicKioskTokenInput {
   patientName: string;
-  mobile?: string | null;
-  visitType?: VisitType;
-}
-
-export interface VerifyPublicKioskOtpInput {
-  patientName: string;
   mobile: string;
   visitType?: VisitType;
-  otp: string;
 }
 
-export type PublicKioskTokenResponse =
-  | {
-      requiresOtp: true;
-      otp: string;
-      expiresInSeconds: number;
-    }
-  | {
-      requiresOtp: false;
-      token: Token;
-    };
+export interface PublicKioskTokenResponse {
+  token: Token;
+}
 
 /**
  * Returns public self-service kiosk configuration, offline message, and active kiosk ads.
@@ -150,7 +136,7 @@ async function assertKioskEnabled(): Promise<void> {
 }
 
 /**
- * Issues a public self-service kiosk token (`KS01`, ...) or sends a 4-digit OTP for first-time mobile entries.
+ * Validates UAE (+971) mobile number, registers or updates patient visit count, and issues a kiosk token (`KS01`, ...).
  */
 export async function createPublicKioskToken(
   input: CreatePublicKioskTokenInput,
@@ -159,63 +145,18 @@ export async function createPublicKioskToken(
 
   const visitType: VisitType = input.visitType ?? "Walk-in";
   const trimmedName = input.patientName.trim();
-  const normalizedMobile = input.mobile?.trim()
-    ? normalizePhone(input.mobile)
-    : null;
 
-  if (!normalizedMobile) {
-    const token = await createNewKioskToken({
-      patientName: trimmedName,
-      comments: null,
-      visitType,
-    });
-    return { requiresOtp: false, token };
+  if (!isValidUaeMobile(input.mobile)) {
+    throw new AppError(
+      400,
+      "Please enter a valid UAE mobile number starting with +971.",
+    );
   }
 
-  const existingPatient = await findPatientByNameAndPhone(
-    trimmedName,
-    normalizedMobile,
-  );
-
-  if (existingPatient) {
-    await incrementPatientVisit(existingPatient.id);
-    broadcastEvent("patients:updated", {
-      action: "visit_incremented",
-      patientId: existingPatient.id,
-    });
-
-    const token = await createNewKioskToken({
-      patientName: trimmedName,
-      comments: normalizedMobile,
-      visitType,
-      patientId: existingPatient.id,
-    });
-    return { requiresOtp: false, token };
-  }
-
-  const otpResult = await issueKioskOtp(trimmedName, normalizedMobile);
-  return {
-    requiresOtp: true,
-    otp: otpResult.otp,
-    expiresInSeconds: otpResult.expiresInSeconds,
-  };
-}
-
-/**
- * Verifies a 4-digit kiosk OTP, registers the patient, and issues a `KS` token.
- */
-export async function verifyPublicKioskTokenOtp(
-  input: VerifyPublicKioskOtpInput,
-): Promise<PublicKioskTokenResponse> {
-  await assertKioskEnabled();
-
-  const visitType: VisitType = input.visitType ?? "Walk-in";
-  const trimmedName = input.patientName.trim();
   const normalizedMobile = normalizePhone(input.mobile);
 
-  await verifyKioskOtp(trimmedName, normalizedMobile, input.otp);
-
   let patient = await findPatientByNameAndPhone(trimmedName, normalizedMobile);
+
   if (patient) {
     await incrementPatientVisit(patient.id);
     broadcastEvent("patients:updated", {
@@ -241,5 +182,5 @@ export async function verifyPublicKioskTokenOtp(
     patientId: patient.id,
   });
 
-  return { requiresOtp: false, token };
+  return { token };
 }

@@ -4,7 +4,6 @@ import {
   getKioskDisplay,
   getReceptionTvDisplay,
   postKioskToken,
-  postVerifyKioskOtp,
 } from "../controllers/displayController.js";
 
 const router = Router();
@@ -33,61 +32,25 @@ router.get("/kiosk", getKioskDisplay);
  *         application/json:
  *           schema:
  *             type: object
- *             required: [patientName]
+ *             required: [patientName, mobile]
  *             properties:
  *               patientName:
  *                 type: string
  *               mobile:
  *                 type: string
- *                 nullable: true
+ *                 example: "+971501234567"
  *               visitType:
  *                 type: string
  *                 enum: [Walk-in, Appointment]
  *     responses:
- *       200:
- *         description: OTP required and sent (testing mode returns otp)
  *       201:
- *         description: Issued kiosk token directly (returning verified patient or no mobile)
+ *         description: Issued kiosk token after validating +971 UAE mobile number
  *       400:
  *         description: Validation error or outside UAE working hours
  *       403:
  *         description: Kiosk display is currently disabled
  */
 router.post("/kiosk/tokens", postKioskToken);
-
-/**
- * @openapi
- * /api/display/kiosk/tokens/verify-otp:
- *   post:
- *     summary: Verify 4-digit OTP, register patient, and issue a self-service kiosk token
- *     tags: [Public Display]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [patientName, mobile, otp]
- *             properties:
- *               patientName:
- *                 type: string
- *               mobile:
- *                 type: string
- *               visitType:
- *                 type: string
- *                 enum: [Walk-in, Appointment]
- *               otp:
- *                 type: string
- *                 example: "4821"
- *     responses:
- *       201:
- *         description: OTP verified and kiosk token issued
- *       400:
- *         description: Invalid or expired OTP, validation error, or outside UAE working hours
- *       403:
- *         description: Kiosk display is currently disabled
- */
-router.post("/kiosk/tokens/verify-otp", postVerifyKioskOtp);
 
 /**
  * @openapi

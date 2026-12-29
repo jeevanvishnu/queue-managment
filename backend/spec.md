@@ -1,6 +1,6 @@
 # ClinicFlow Token Management System — Backend Specification
 
-> **Status:** Approved (Phase 1 — Admin Portal & Staff Operations; Phase 2 — Kiosk, TV Display & Ads Management) | Pending Approval (Phase 3 — Kiosk OTP Verification & Patient Visit Tracking)  
+> **Status:** Approved (Phase 1 — Admin Portal & Staff Operations; Phase 2 — Kiosk, TV Display & Ads Management; Phase 3 — Kiosk `+971` Validation & Patient Visit Tracking)  
 > **Stack:** Express 5 (`TypeScript`), Neon Postgres, Drizzle ORM, Zod, `bcrypt`, HTTP-only Cookie JWT, WebSocket (`websocket`), Swagger (`swagger-jsdoc` / `swagger-ui-express`)
 
 ---
@@ -156,17 +156,6 @@ Per `backend/AGENTS.md`:
 
 - **Uniqueness:** Unique index on `(lower(trim(patientName)), phone)` so a returning user entering the same name and mobile number is matched directly.
 
-### 2.8 `patient_otps`
-| Column | Type | Notes |
-| --- | --- | --- |
-| `id` | `uuid` (PK) | Default `gen_random_uuid()` |
-| `patientName` | `varchar` | Required |
-| `phone` | `varchar` | Required, normalized mobile number |
-| `otpCode` | `varchar(4)` | Unique 4-digit OTP code among active (unverified, unexpired) OTPs |
-| `expiresAt` | `timestamp` | Expiration timestamp (e.g., 5 minutes from creation) |
-| `verifiedAt` | `timestamp` (nullable) | Set when OTP is successfully validated |
-| `createdAt` | `timestamp` | Default `now()` |
-
 ---
 
 ## 3. Phase 1 Features & API Endpoints
@@ -313,18 +302,13 @@ Per `backend/AGENTS.md`:
   - Public self-service token creation for `/`.
   - Rejects with `403` and `offlineMessage` if `kioskDisplayEnabled === false`.
   - Enforces UAE working hours (`06:30`–`23:00` `Asia/Dubai`).
-  - **OTP & Returning-Patient Flow (when `mobile` is provided):**
-    - Normalizes `patientName` (trimmed) and `mobile` (trimmed, spaces collapsed).
-    - Checks `patients` for an existing verified record matching `(lower(trim(patientName)), phone)`:
-      - **Returning user (match found):** Skips OTP completely, increments `visitCount` (`+1`), updates `lastVisitAt`, creates a `Reception` stage kiosk token (`KS01`, `KS02`, ...) linked to `patientId`, broadcasts `token:created` and `patients:updated` via WebSocket, and returns `201` with `{ requiresOtp: false, token }`.
-      - **New user (no match found):** Generates a **unique 4-digit OTP code** (unique among active unverified/unexpired OTPs in `patient_otps`), stores it with a 5-minute expiry, dispatches via the abstracted OTP provider (currently testing mode; future **Twilio** SMS integration), and returns `200` with `{ requiresOtp: true, otp, expiresInSeconds }` so the frontend can display the OTP in a Sonner toast for testing without creating a token yet.
-  - **Fallback (when `mobile` is omitted/empty):** Creates a `Reception` stage kiosk token (`KS01`, `KS02`, ...) directly without OTP or patient registration, and broadcasts `token:created` via WebSocket.
-- `POST /api/display/kiosk/tokens/verify-otp`
-  - Validates `{ patientName, mobile, visitType, otp }` for `/`.
-  - Rejects with `403` and `offlineMessage` if `kioskDisplayEnabled === false`.
-  - Enforces UAE working hours (`06:30`–`23:00` `Asia/Dubai`).
-  - Verifies the 4-digit `otp` against active, unexpired, unverified records in `patient_otps` for `(lower(trim(patientName)), phone)`. Returns `400` if invalid or expired.
-  - Marks `verifiedAt = now()`, creates the `patients` record (`visitCount = 1`, `lastVisitAt = now()`), creates the `Reception` stage kiosk token (`KS01`, `KS02`, ...) linked to `patientId`, broadcasts `token:created` and `patients:updated` via WebSocket, and returns `201` with `{ requiresOtp: false, token }`.
+  - **UAE `+971` Validation & Patient Visit Tracking:**
+    - `mobile` is **required** and must be a valid UAE mobile number (`+971` followed by `5` and 8 digits, e.g., `+971501234567`, spaces allowed).
+    - Normalizes `patientName` (trimmed) and `mobile` (whitespace stripped to `+9715XXXXXXXX`).
+    - Checks `patients` for an existing record matching `(lower(trim(patientName)), phone)`:
+      - **Returning user (match found):** Increments `visitCount` (`+1`) and updates `lastVisitAt`.
+      - **New user (no match found):** Creates a new `patients` record (`visitCount = 1`, `lastVisitAt = now()`).
+    - Broadcasts `patients:updated` and `token:created` via WebSocket, creates a `Reception` stage kiosk token (`KS01`, `KS02`, ...) linked to `patientId`, and returns `201` with `{ token }`.
 - `GET /api/display/tv/reception`
   - **Always returns `200`** (never `404` when turned off).
   - Returns `{ displayEnabled, offlineMessage, config, rows, ads, bottomTexts }` where `displayEnabled = tvDisplayEnabled && receptionTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Reception` tokens (`tokenNumber`, `counter`/`assignedTo`, `status`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'reception'`.
@@ -376,6 +360,6 @@ Per `backend/AGENTS.md`:
    - **Uniqueness:** `(tokenNumber, tokenDate)` is enforced unique at both the service and database index levels.
 7. **Kiosk & TV Offline Behavior:** Turning OFF the Self-Service Kiosk or TV Waiting-Room Display never returns `404`; public display endpoints return HTTP `200` with `displayEnabled: false` and the configured `offlineMessage` so the screen displays the maintenance/offline message cleanly.
 8. **Zero-Dependency Cloudinary Ad Media Uploads:** Image and video uploads for Ads Management use Express built-in body/raw parsing, Node.js `crypto` signatures, and built-in `fetch` + `FormData` against the Cloudinary REST API (`cloudinaryUrl` and `cloudinaryPublicId`), without installing any additional npm packages.
-9. **Kiosk OTP & Patient Visit Tracking (Phase 3):**
-   - First-time `(patientName, mobile)` entries on `/` require a unique 4-digit OTP before token creation; returning verified `(patientName, mobile)` entries bypass OTP, increment `visitCount`, and issue a token immediately.
-   - OTP delivery is abstracted behind a service helper so **Twilio** SMS can be plugged in later; for testing, the API returns `otp` in the `POST /api/display/kiosk/tokens` response so the frontend displays it in a `sonner` toast.
+9. **Kiosk `+971` Validation & Patient Visit Tracking (Phase 3):**
+   - Public kiosk submissions on `/` require a valid UAE mobile number (`+971` followed by `5` and 8 digits).
+   - New `(patientName, phone)` entries are registered in `patients` with `visitCount = 1`; returning `(patientName, phone)` entries increment `visitCount` and issue a `KS` token immediately without OTP.

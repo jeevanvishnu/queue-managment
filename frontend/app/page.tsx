@@ -8,23 +8,27 @@ import { PublicAdCarousel } from "@/components/display/PublicAdCarousel";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
   clearIssuedKioskToken,
-  clearPendingKioskOtp,
   fetchPublicKioskDisplay,
   issuePublicKioskToken,
-  verifyPublicKioskOtp,
 } from "@/lib/store/slices/kioskDisplaySlice";
 import type { VisitType } from "@/lib/types";
 import { createClinicWsClient } from "@/lib/wsClient";
 
+const UAE_MOBILE_REGEX = /^\+9715\d{8}$/;
+
+function normalizeUaeMobile(value: string): string {
+  return value.trim().replace(/\s+/g, "");
+}
+
 export default function PublicKioskPage() {
   const dispatch = useAppDispatch();
-  const { data, issuedToken, pendingOtp, loading, issuing, verifyingOtp } =
-    useAppSelector((state) => state.kioskDisplay);
+  const { data, issuedToken, loading, issuing } = useAppSelector(
+    (state) => state.kioskDisplay,
+  );
 
   const [selectedVisitType, setSelectedVisitType] = useState<VisitType>("Walk-in");
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
-  const [otp, setOtp] = useState("");
 
   useEffect(() => {
     void dispatch(fetchPublicKioskDisplay())
@@ -60,47 +64,24 @@ export default function PublicKioskPage() {
       return;
     }
 
+    const normalizedMobile = normalizeUaeMobile(`+971${mobile}`);
+    if (!UAE_MOBILE_REGEX.test(normalizedMobile)) {
+      toast.error(
+        "Please enter a valid 9-digit UAE mobile number starting with 5.",
+      );
+      return;
+    }
+
     const promise = dispatch(
       issuePublicKioskToken({
         patientName: name.trim(),
-        mobile: mobile.trim() ? mobile.trim() : null,
+        mobile: normalizedMobile,
         visitType: activeVisitType,
       }),
     ).unwrap();
 
     toast.promise(promise, {
-      loading: "Checking details...",
-      success: (result) =>
-        result.requiresOtp
-          ? `Verification OTP: ${result.otp} (expires in ${Math.ceil(result.expiresInSeconds / 60)} min)`
-          : `Token ${result.token.tokenNumber} issued`,
-      error: (err: string) => err,
-    });
-
-    await promise.catch(() => undefined);
-  }
-
-  async function handleVerifyOtp(event: React.FormEvent) {
-    event.preventDefault();
-    if (!pendingOtp) return;
-
-    const trimmedOtp = otp.trim();
-    if (!/^\d{4}$/.test(trimmedOtp)) {
-      toast.error("Please enter the 4-digit OTP code.");
-      return;
-    }
-
-    const promise = dispatch(
-      verifyPublicKioskOtp({
-        patientName: pendingOtp.patientName,
-        mobile: pendingOtp.mobile,
-        visitType: pendingOtp.visitType,
-        otp: trimmedOtp,
-      }),
-    ).unwrap();
-
-    toast.promise(promise, {
-      loading: "Verifying OTP...",
+      loading: "Generating token...",
       success: (result) => `Token ${result.token.tokenNumber} issued`,
       error: (err: string) => err,
     });
@@ -108,38 +89,9 @@ export default function PublicKioskPage() {
     await promise.catch(() => undefined);
   }
 
-  async function handleResendOtp() {
-    if (!pendingOtp) return;
-
-    const promise = dispatch(
-      issuePublicKioskToken({
-        patientName: pendingOtp.patientName,
-        mobile: pendingOtp.mobile,
-        visitType: pendingOtp.visitType,
-      }),
-    ).unwrap();
-
-    toast.promise(promise, {
-      loading: "Sending new OTP...",
-      success: (result) =>
-        result.requiresOtp
-          ? `New OTP: ${result.otp} (expires in ${Math.ceil(result.expiresInSeconds / 60)} min)`
-          : `Token ${result.token.tokenNumber} issued`,
-      error: (err: string) => err,
-    });
-
-    await promise.catch(() => undefined);
-  }
-
-  function handleBackFromOtp() {
-    setOtp("");
-    dispatch(clearPendingKioskOtp());
-  }
-
   function handleReset() {
     setName("");
     setMobile("");
-    setOtp("");
     dispatch(clearIssuedKioskToken());
   }
 
@@ -212,72 +164,6 @@ export default function PublicKioskPage() {
             <div className="py-10 flex justify-center">
               <HeartbeatLoader color="#ec4899" />
             </div>
-          ) : pendingOtp && !issuedToken ? (
-            <form onSubmit={handleVerifyOtp} className="flex flex-col gap-4">
-              <div className="text-center mb-1">
-                <h1 className="text-[18px] font-medium leading-[1.3] tracking-[-0.015em] text-[#141418]">
-                  Verify Mobile Number
-                </h1>
-                <p className="text-[13px] text-[#71717A] mt-1">
-                  Enter the 4-digit OTP for{" "}
-                  <span className="font-medium text-[#141418]">
-                    {pendingOtp.patientName}
-                  </span>{" "}
-                  ({pendingOtp.mobile})
-                </p>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="kiosk-otp"
-                  className="block text-[12px] font-medium text-[#52525B] mb-1.5"
-                >
-                  4-Digit OTP
-                </label>
-                <input
-                  id="kiosk-otp"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={4}
-                  required
-                  disabled={verifyingOtp || issuing}
-                  value={otp}
-                  onChange={(e) =>
-                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 4))
-                  }
-                  placeholder="Enter OTP"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-center text-[20px] font-semibold tracking-[0.35em] text-[#141418] placeholder:text-[#A1A1AA] tabular-nums focus:outline-none focus:border-[#DB2C66]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={verifyingOtp || issuing || otp.trim().length !== 4}
-                className="mt-1 w-full py-2.5 px-4 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[14px] font-medium tactile-press"
-              >
-                {verifyingOtp ? "Verifying..." : "Verify & Get Token"}
-              </button>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  disabled={verifyingOtp || issuing}
-                  onClick={handleResendOtp}
-                  className="w-full py-2 px-3 rounded-lg border border-[#E4E4E7] hover:bg-[#F4F4F5] disabled:opacity-50 text-[13px] font-medium text-[#141418] tactile-press"
-                >
-                  Resend OTP
-                </button>
-                <button
-                  type="button"
-                  disabled={verifyingOtp || issuing}
-                  onClick={handleBackFromOtp}
-                  className="w-full py-2 px-3 rounded-lg border border-[#E4E4E7] hover:bg-[#F4F4F5] disabled:opacity-50 text-[13px] font-medium text-[#52525B] tactile-press"
-                >
-                  Back
-                </button>
-              </div>
-            </form>
           ) : !issuedToken ? (
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="text-center mb-1">
@@ -342,15 +228,28 @@ export default function PublicKioskPage() {
                 >
                   Mobile No
                 </label>
-                <input
-                  id="patient-mobile"
-                  type="tel"
-                  disabled={issuing || !activeVisitType}
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                  placeholder="Enter mobile number"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] placeholder:text-[#71717A] tabular-nums focus:outline-none focus:border-[#DB2C66]"
-                />
+                <div className="flex items-center w-full rounded-lg border border-[#E4E4E7] focus-within:border-[#DB2C66] overflow-hidden bg-white">
+                  <span className="px-3 py-2.5 bg-[#F7F7F8] border-r border-[#E4E4E7] text-[14px] font-medium text-[#52525B] select-none tabular-nums">
+                    +971
+                  </span>
+                  <input
+                    id="patient-mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    disabled={issuing || !activeVisitType}
+                    value={mobile}
+                    onChange={(e) => {
+                      const digits = e.target.value
+                        .replace(/^\+?971/, "")
+                        .replace(/\D/g, "")
+                        .slice(0, 9);
+                      setMobile(digits);
+                    }}
+                    placeholder="Enter a mobile number"
+                    className="w-full px-3.5 py-2.5 text-[14px] text-[#141418] placeholder:text-[#71717A] tabular-nums focus:outline-none bg-transparent"
+                  />
+                </div>
               </div>
 
               <button

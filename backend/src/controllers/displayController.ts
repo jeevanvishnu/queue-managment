@@ -6,25 +6,21 @@ import {
   getPublicDoctorTvDisplay,
   getPublicKioskDisplay,
   getPublicReceptionTvDisplay,
-  verifyPublicKioskTokenOtp,
 } from "../service/displayService.js";
+import { isValidUaeMobile } from "../service/patientService.js";
 
 const createPublicKioskTokenBodySchema = z.object({
   patientName: z.string().trim().min(1, "Patient name is required").max(255),
-  mobile: z.string().trim().max(255).nullable().optional(),
-  comments: z.string().trim().max(255).nullable().optional(),
-  patientMeta: z.string().trim().max(255).nullable().optional(),
-  visitType: z.enum(["Walk-in", "Appointment"]).optional(),
-});
-
-const verifyPublicKioskOtpBodySchema = z.object({
-  patientName: z.string().trim().min(1, "Patient name is required").max(255),
-  mobile: z.string().trim().min(1, "Mobile number is required").max(64),
-  visitType: z.enum(["Walk-in", "Appointment"]).optional(),
-  otp: z
+  mobile: z
     .string()
     .trim()
-    .regex(/^\d{4}$/, "OTP must be a 4-digit code"),
+    .min(1, "Mobile number is required")
+    .max(64)
+    .refine(
+      isValidUaeMobile,
+      "Please enter a valid UAE mobile number starting with +971.",
+    ),
+  visitType: z.enum(["Walk-in", "Appointment"]).optional(),
 });
 
 /**
@@ -60,46 +56,10 @@ export async function postKioskToken(
       throw new AppError(400, "Validation failed", parsedBody.error.issues);
     }
 
-    const mobile =
-      parsedBody.data.mobile ??
-      parsedBody.data.patientMeta ??
-      parsedBody.data.comments ??
-      null;
-
     const result = await createPublicKioskToken({
-      patientName: parsedBody.data.patientName,
-      mobile,
-      visitType: parsedBody.data.visitType,
-    });
-
-    res.status(result.requiresOtp ? 200 : 201).json({
-      success: true,
-      data: result,
-    });
-  } catch (error) {
-    next(error);
-  }
-}
-
-/**
- * Verifies a 4-digit OTP and issues a self-service kiosk token.
- */
-export async function postVerifyKioskOtp(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const parsedBody = verifyPublicKioskOtpBodySchema.safeParse(req.body);
-    if (!parsedBody.success) {
-      throw new AppError(400, "Validation failed", parsedBody.error.issues);
-    }
-
-    const result = await verifyPublicKioskTokenOtp({
       patientName: parsedBody.data.patientName,
       mobile: parsedBody.data.mobile,
       visitType: parsedBody.data.visitType,
-      otp: parsedBody.data.otp,
     });
 
     res.status(201).json({

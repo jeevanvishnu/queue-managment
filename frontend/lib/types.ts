@@ -201,27 +201,13 @@ export interface PublicKioskDisplayPayload {
 
 export interface IssuePublicKioskTokenPayload {
   patientName: string;
-  mobile?: string | null;
-  visitType?: VisitType;
-}
-
-export interface VerifyPublicKioskOtpPayload {
-  patientName: string;
   mobile: string;
   visitType?: VisitType;
-  otp: string;
 }
 
-export type PublicKioskTokenResponse =
-  | {
-      requiresOtp: true;
-      otp: string;
-      expiresInSeconds: number;
-    }
-  | {
-      requiresOtp: false;
-      token: TokenItem;
-    };
+export interface PublicKioskTokenResponse {
+  token: TokenItem;
+}
 
 export interface PublicReceptionTvRow {
   id: string;
