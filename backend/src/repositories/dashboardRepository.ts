@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, ne, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, lt, lte, ne, type SQL } from "drizzle-orm";
 import { getDatabase } from "../config/db.js";
 import {
   tokens,
@@ -11,6 +11,8 @@ export interface DashboardTokenFilters {
   stage?: TokenStage;
   visitType?: VisitType;
   assignedTo?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 /**
@@ -28,18 +30,34 @@ export async function findTokensIssuedInRange(
 }
 
 /**
- * Returns all currently pending (non-completed) tokens.
+ * Returns currently pending (non-completed) tokens within optional operational date bounds.
  */
-export async function findActivePendingTokens(): Promise<Token[]> {
+export async function findActivePendingTokens(
+  startDate?: string,
+  endDate?: string,
+): Promise<Token[]> {
   const db = getDatabase();
+  const conditions: SQL[] = [
+    ne(tokens.stage, "Completed"),
+    ne(tokens.status, "Completed"),
+  ];
+
+  if (startDate) {
+    conditions.push(gte(tokens.tokenDate, startDate));
+  }
+
+  if (endDate) {
+    conditions.push(lte(tokens.tokenDate, endDate));
+  }
+
   return db
     .select()
     .from(tokens)
-    .where(and(ne(tokens.stage, "Completed"), ne(tokens.status, "Completed")));
+    .where(and(...conditions));
 }
 
 /**
- * Returns live tokens matching optional stage, visitType, and assignedTo filters.
+ * Returns live tokens matching optional stage, visitType, assignedTo, and operational date filters.
  */
 export async function findDashboardTokens(
   filters: DashboardTokenFilters,
@@ -57,6 +75,14 @@ export async function findDashboardTokens(
 
   if (filters.assignedTo) {
     conditions.push(eq(tokens.assignedTo, filters.assignedTo));
+  }
+
+  if (filters.startDate) {
+    conditions.push(gte(tokens.tokenDate, filters.startDate));
+  }
+
+  if (filters.endDate) {
+    conditions.push(lte(tokens.tokenDate, filters.endDate));
   }
 
   return db

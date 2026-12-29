@@ -1,4 +1,7 @@
-import { getUaeOperationalDayBounds } from "../config/uaeTime.js";
+import {
+  getUaeOperationalDateRange,
+  type UaeOperationalPeriod,
+} from "../config/uaeTime.js";
 import type { Token, TokenStage } from "../models/tokenModel.js";
 import {
   findActivePendingTokens,
@@ -64,32 +67,30 @@ function computeSlaStatus(avgWaitMinutes: number): SlaStatus {
 }
 
 /**
- * Computes today's admin dashboard KPIs and stage counts.
+ * Computes admin dashboard KPIs and stage counts for the requested operational period.
  */
-export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
+export async function getDashboardSummary(
+  period: UaeOperationalPeriod = "today",
+): Promise<DashboardSummaryResult> {
   const now = new Date();
-  const { startOfDay: startOfToday, endOfDay: startOfTomorrow } =
-    getUaeOperationalDayBounds(now);
+  const { startDate, endDate, startAt, endAt, prevStartAt, prevEndAt } =
+    getUaeOperationalDateRange(period, now);
 
-  const startOfYesterday = new Date(
-    startOfToday.getTime() - 24 * 60 * 60 * 1000,
-  );
-
-  const [todayTokens, yesterdayTokens, pendingTokens] = await Promise.all([
-    findTokensIssuedInRange(startOfToday, startOfTomorrow),
-    findTokensIssuedInRange(startOfYesterday, startOfToday),
-    findActivePendingTokens(),
+  const [periodTokens, previousTokens, pendingTokens] = await Promise.all([
+    findTokensIssuedInRange(startAt, endAt),
+    findTokensIssuedInRange(prevStartAt, prevEndAt),
+    findActivePendingTokens(startDate, endDate),
   ]);
 
-  const totalToday = todayTokens.length;
-  const totalYesterday = yesterdayTokens.length;
+  const totalCurrent = periodTokens.length;
+  const totalPrevious = previousTokens.length;
 
   const deltaPctVsYesterday =
-    totalYesterday === 0
-      ? totalToday > 0
+    totalPrevious === 0
+      ? totalCurrent > 0
         ? 100
         : 0
-      : Math.round(((totalToday - totalYesterday) / totalYesterday) * 100);
+      : Math.round(((totalCurrent - totalPrevious) / totalPrevious) * 100);
 
   let walkInCount = 0;
   let appointmentCount = 0;
@@ -100,7 +101,7 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
     Completed: 0,
   };
 
-  for (const token of todayTokens) {
+  for (const token of periodTokens) {
     if (token.visitType === "Walk-in") {
       walkInCount += 1;
     } else {
@@ -110,9 +111,9 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
   }
 
   const walkInSharePct =
-    totalToday === 0 ? 0 : Math.round((walkInCount / totalToday) * 100);
+    totalCurrent === 0 ? 0 : Math.round((walkInCount / totalCurrent) * 100);
   const appointmentSharePct =
-    totalToday === 0 ? 0 : Math.round((appointmentCount / totalToday) * 100);
+    totalCurrent === 0 ? 0 : Math.round((appointmentCount / totalCurrent) * 100);
 
   const pendingCount = pendingTokens.length;
   const totalWaitMinutes = pendingTokens.reduce(
@@ -124,7 +125,7 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
 
   return {
     totalTokensToday: {
-      count: totalToday,
+      count: totalCurrent,
       deltaPctVsYesterday,
     },
     walkInTokens: {
@@ -145,13 +146,23 @@ export async function getDashboardSummary(): Promise<DashboardSummaryResult> {
 }
 
 /**
- * Returns filtered live tokens with computed waitMinutes.
+ * Returns filtered live tokens with computed waitMinutes scoped to the requested operational period.
  */
 export async function getDashboardTokens(
-  filters: DashboardTokenFilters,
+  filters: DashboardTokenFilters & { period?: UaeOperationalPeriod },
 ): Promise<DashboardTokenItem[]> {
   const now = new Date();
-  const rows = await findDashboardTokens(filters);
+  const { startDate, endDate } = getUaeOperationalDateRange(
+    filters.period ?? "today",
+    now,
+  );
+  const rows = await findDashboardTokens({
+    stage: filters.stage,
+    visitType: filters.visitType,
+    assignedTo: filters.assignedTo,
+    startDate,
+    endDate,
+  });
 
   return rows.map((token) => ({
     ...token,
@@ -207,10 +218,13 @@ function buildBottleneckRow(
 /**
  * Computes bottleneck metrics for Reception, Vital Signs, and each doctor, sorted by waitingCount descending.
  */
-export async function getDashboardBottlenecks(): Promise<BottleneckRow[]> {
+export async function getDashboardBottlenecks(
+  period: UaeOperationalPeriod = "today",
+): Promise<BottleneckRow[]> {
   const now = new Date();
+  const { startDate, endDate } = getUaeOperationalDateRange(period, now);
   const [pendingTokens, allDoctors] = await Promise.all([
-    findActivePendingTokens(),
+    findActivePendingTokens(startDate, endDate),
     findDoctors({}),
   ]);
 

@@ -20,6 +20,7 @@
 17. Admin Patient Details Management (`lib/store/slices/patientsSlice.ts`, `app/admin/patients/page.tsx`, `GET/PATCH/DELETE /api/admin/patients*`, `patients:updated` WS sync in `lib/wsClient.ts` & `lib/store/slices/realtimeSlice.ts`, `sonner` toast feedback)
 18. Dynamic Role-Permission Navigation & Sidebar (`EffectivePermission` in `lib/types.ts` & `authSlice.ts`, `lib/authRoutes.ts`, `components/AuthGuard.tsx`, `components/PortalSidebarShell.tsx`, `components/AdminShell.tsx`, `components/StaffShell.tsx`, and `requirePermission("perm-1".."perm-6")` across backend routes)
 19. Doctor Console Own-Status Selector (`updateDoctorConsoleStatus` thunk in `lib/store/slices/doctorConsoleSlice.ts`, permission-gated `My Status` selector & `StatusPill` in `app/doctor/page.tsx` using `perm-7` / `perm-5` with `sonner` `toast.promise`)
+20. Today-Only Operational Queues & Dashboard Period Filter (`Today` / `Weekly` / `Monthly` filter on `app/admin/page.tsx` & `lib/store/slices/dashboardSlice.ts`, backed by `period` query param on `/api/dashboard/*` and `tokenDate` today-only filtering on `/reception`, `/vitals`, `/doctor`, and `/reception-token` / `/doctor-token`)
 
 ## Next
 
@@ -44,6 +45,7 @@
 - Updated `/vitals` (`app/vitals/page.tsx`) to refresh doctors on `realtime.doctorVersion` and modal open, disable `On Break` / `Offline` doctors in the Transfer dropdown, and avoid pre-selecting unavailable doctors.
 - Unified `AdminShell` and `StaffShell` onto `components/PortalSidebarShell.tsx` with a permission-filtered left sidebar (`perm-1`..`perm-6` via `isRouteAllowedForRole`), aligned `EffectivePermission` in `authSlice.ts` with `/api/auth/me` & WebSocket `role_permissions:updated`, and switched backend route guards to `requirePermission`.
 - Added `updateDoctorConsoleStatus` (`PATCH /api/doctors/:id`) to `lib/store/slices/doctorConsoleSlice.ts` and a permission-gated `My Status` selector + `StatusPill` to `app/doctor/page.tsx` (visible when `perm-5` is enabled or `perm-7` is enabled for the doctor's own `linkedDoctorId`).
+- Scoped operational station queues (`/reception`, `/vitals`, `/doctor`) and TV waiting-room displays (`/reception-token`, `/doctor-token`) strictly to today's UAE operational `tokenDate`, and added `Today` (default), `Weekly` (last 7 operational days), and `Monthly` (last 30 operational days) period filtering on `/admin`.
 
 ## Known problems
 - `GET /api/doctors` is `Admin`-only in the backend and returns `403` for `Receptionist` and `Vitals Nurse`; `/reception` and `/vitals` gracefully fall back when `403` is returned until a staff-accessible doctor list endpoint is exposed.

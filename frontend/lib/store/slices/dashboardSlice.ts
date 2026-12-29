@@ -8,6 +8,7 @@ import {
 import type { TokenItem, TokenStage, TokenStatus, VisitType } from "@/lib/types";
 
 export type DashboardSlaStatus = "On Track" | "At Risk" | "Breached";
+export type DashboardPeriod = "today" | "weekly" | "monthly";
 
 export interface DashboardSummary {
   totalTokensToday: {
@@ -41,6 +42,7 @@ export interface DashboardBottleneckRow {
 }
 
 export interface DashboardTokenFilters {
+  period?: DashboardPeriod;
   stage?: TokenStage | "All";
   visitType?: VisitType | "All";
   assignedTo?: string | null;
@@ -83,15 +85,17 @@ const initialState: DashboardState = {
 };
 
 /**
- * Fetches today's admin dashboard KPIs and stage counts from GET /api/dashboard/summary.
+ * Fetches admin dashboard KPIs and stage counts from GET /api/dashboard/summary.
  */
 export const fetchSummary = createAsyncThunk<
   DashboardSummary,
-  void,
+  DashboardPeriod | undefined,
   { rejectValue: string }
->("dashboard/fetchSummary", async (_, { rejectWithValue }) => {
+>("dashboard/fetchSummary", async (period = "today", { rejectWithValue }) => {
   try {
-    return await apiGet<DashboardSummary>("/api/dashboard/summary");
+    return await apiGet<DashboardSummary>("/api/dashboard/summary", {
+      params: { period },
+    });
   } catch (error) {
     return rejectWithValue(
       getApiErrorMessage(error, "Failed to load dashboard summary."),
@@ -110,6 +114,7 @@ export const fetchTokens = createAsyncThunk<
   try {
     return await apiGet<TokenItem[]>("/api/dashboard/tokens", {
       params: {
+        period: filters?.period ?? "today",
         stage: filters?.stage && filters.stage !== "All" ? filters.stage : undefined,
         visitType:
           filters?.visitType && filters.visitType !== "All"
@@ -130,11 +135,13 @@ export const fetchTokens = createAsyncThunk<
  */
 export const fetchBottlenecks = createAsyncThunk<
   DashboardBottleneckRow[],
-  void,
+  DashboardPeriod | undefined,
   { rejectValue: string }
->("dashboard/fetchBottlenecks", async (_, { rejectWithValue }) => {
+>("dashboard/fetchBottlenecks", async (period = "today", { rejectWithValue }) => {
   try {
-    return await apiGet<DashboardBottleneckRow[]>("/api/dashboard/bottlenecks");
+    return await apiGet<DashboardBottleneckRow[]>("/api/dashboard/bottlenecks", {
+      params: { period },
+    });
   } catch (error) {
     return rejectWithValue(
       getApiErrorMessage(error, "Failed to load queue bottlenecks."),

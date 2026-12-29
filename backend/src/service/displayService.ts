@@ -1,3 +1,4 @@
+import { getUaeOperationalDate } from "../config/uaeTime.js";
 import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Ad, AdBottomText } from "../models/adModel.js";
@@ -79,9 +80,10 @@ export async function getPublicReceptionTvDisplay(): Promise<PublicReceptionTvDi
   const settings = await getOrCreateDisplaySettings();
   const displayEnabled =
     settings.tvDisplayEnabled && settings.receptionTvEnabled;
+  const today = getUaeOperationalDate();
 
   const [rows, receptionAds, bottomTexts] = await Promise.all([
-    displayEnabled ? findPublicReceptionTvRows() : Promise.resolve([]),
+    displayEnabled ? findPublicReceptionTvRows(today) : Promise.resolve([]),
     displayEnabled
       ? findActiveAdsForTargets(["all", "reception"])
       : Promise.resolve([]),
@@ -105,9 +107,10 @@ export async function getPublicReceptionTvDisplay(): Promise<PublicReceptionTvDi
 export async function getPublicDoctorTvDisplay(): Promise<PublicDoctorTvDisplayDto> {
   const settings = await getOrCreateDisplaySettings();
   const displayEnabled = settings.tvDisplayEnabled && settings.doctorTvEnabled;
+  const today = getUaeOperationalDate();
 
   const [rows, doctorAds, bottomTexts] = await Promise.all([
-    displayEnabled ? findPublicDoctorTvRows() : Promise.resolve([]),
+    displayEnabled ? findPublicDoctorTvRows(today) : Promise.resolve([]),
     displayEnabled
       ? findActiveAdsForTargets(["all", "doctor"])
       : Promise.resolve([]),

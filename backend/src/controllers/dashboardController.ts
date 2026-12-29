@@ -7,7 +7,12 @@ import {
   getDashboardTokens,
 } from "../service/dashboardService.js";
 
+const dashboardPeriodQuerySchema = z.object({
+  period: z.enum(["today", "weekly", "monthly"]).default("today"),
+});
+
 const dashboardTokensQuerySchema = z.object({
+  period: z.enum(["today", "weekly", "monthly"]).default("today"),
   stage: z
     .enum(["Reception", "Vital Signs", "Consultation", "Completed"])
     .optional(),
@@ -16,15 +21,20 @@ const dashboardTokensQuerySchema = z.object({
 });
 
 /**
- * Returns today's admin dashboard KPIs and stage counts.
+ * Returns admin dashboard KPIs and stage counts for the requested period.
  */
 export async function getSummary(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    const summary = await getDashboardSummary();
+    const parsedQuery = dashboardPeriodQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      throw new AppError(400, "Validation failed", parsedQuery.error.issues);
+    }
+
+    const summary = await getDashboardSummary(parsedQuery.data.period);
     res.status(200).json({
       success: true,
       data: summary,
@@ -62,12 +72,17 @@ export async function getTokens(
  * Returns bottleneck metrics for Reception, Vital Signs, and each doctor.
  */
 export async function getBottlenecks(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
-    const bottlenecks = await getDashboardBottlenecks();
+    const parsedQuery = dashboardPeriodQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      throw new AppError(400, "Validation failed", parsedQuery.error.issues);
+    }
+
+    const bottlenecks = await getDashboardBottlenecks(parsedQuery.data.period);
     res.status(200).json({
       success: true,
       data: bottlenecks,

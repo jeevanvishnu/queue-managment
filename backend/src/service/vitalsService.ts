@@ -1,3 +1,4 @@
+import { getUaeOperationalDate } from "../config/uaeTime.js";
 import type { Token } from "../models/tokenModel.js";
 import {
   countTokensForwardedToDoctors,
@@ -26,9 +27,10 @@ function computeElapsedMinutes(from: Date, now: Date): number {
  * Returns Vital Signs Station KPI summary.
  */
 export async function getVitalsSummary(): Promise<VitalsSummaryResult> {
+  const today = getUaeOperationalDate();
   const [vitalsTokens, forwardedToDoctors] = await Promise.all([
-    findVitalsTokensFifo(),
-    countTokensForwardedToDoctors(),
+    findVitalsTokensFifo(today),
+    countTokensForwardedToDoctors(today),
   ]);
 
   const activeCall = vitalsTokens.find(
@@ -49,7 +51,8 @@ export async function getVitalsSummary(): Promise<VitalsSummaryResult> {
  * Returns Vital Signs queue ordered FIFO with computed waitMinutes.
  */
 export async function getVitalsQueue(): Promise<VitalsQueueResult> {
-  const vitalsTokens = await findVitalsTokensFifo();
+  const today = getUaeOperationalDate();
+  const vitalsTokens = await findVitalsTokensFifo(today);
   const now = new Date();
 
   const items: VitalsQueueItem[] = vitalsTokens.map((token) => ({

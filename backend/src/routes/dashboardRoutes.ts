@@ -14,11 +14,20 @@ router.use(authenticate, requirePermission("perm-1"));
  * @openapi
  * /api/dashboard/summary:
  *   get:
- *     summary: Get today's dashboard KPIs and stage counts
+ *     summary: Get dashboard KPIs and stage counts for a period
  *     tags: [Dashboard]
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [today, weekly, monthly]
+ *           default: today
  *     responses:
  *       200:
  *         description: Dashboard KPI summary and stage counts
+ *       400:
+ *         description: Validation error
  *       401:
  *         description: Authentication required
  *       403:
@@ -33,6 +42,12 @@ router.get("/summary", getSummary);
  *     summary: Get live tokens with computed waitMinutes and optional filters
  *     tags: [Dashboard]
  *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [today, weekly, monthly]
+ *           default: today
  *       - in: query
  *         name: stage
  *         schema:
@@ -65,9 +80,18 @@ router.get("/tokens", getTokens);
  *   get:
  *     summary: Get bottleneck rows for Reception, Vital Signs, and each doctor
  *     tags: [Dashboard]
+ *     parameters:
+ *       - in: query
+ *         name: period
+ *         schema:
+ *           type: string
+ *           enum: [today, weekly, monthly]
+ *           default: today
  *     responses:
  *       200:
  *         description: Bottleneck rows sorted by waitingCount descending
+ *       400:
+ *         description: Validation error
  *       401:
  *         description: Authentication required
  *       403:

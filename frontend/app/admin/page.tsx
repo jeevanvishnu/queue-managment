@@ -7,6 +7,7 @@ import { StageSnapshotCard } from "@/components/dashboard/StageSnapshotCard";
 import { KpiBentoCard } from "@/components/ui/KpiBentoCard";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
+  type DashboardPeriod,
   fetchBottlenecks,
   fetchSummary,
   fetchTokens,
@@ -14,6 +15,32 @@ import {
 } from "@/lib/store/slices/dashboardSlice";
 import { addToast } from "@/lib/store/slices/toastSlice";
 import type { TokenStage, VisitType } from "@/lib/types";
+
+const PERIOD_OPTIONS: Array<{
+  value: DashboardPeriod;
+  label: string;
+  kpiTitle: string;
+  comparisonLabel: string;
+}> = [
+  {
+    value: "today",
+    label: "Today",
+    kpiTitle: "Total Tokens Today",
+    comparisonLabel: "vs. yesterday",
+  },
+  {
+    value: "weekly",
+    label: "Weekly",
+    kpiTitle: "Total Tokens (Weekly)",
+    comparisonLabel: "vs. prev 7 days",
+  },
+  {
+    value: "monthly",
+    label: "Monthly",
+    kpiTitle: "Total Tokens (Monthly)",
+    comparisonLabel: "vs. prev 30 days",
+  },
+];
 
 export default function AdminDashboardPage() {
   const dispatch = useAppDispatch();
@@ -23,23 +50,25 @@ export default function AdminDashboardPage() {
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
   const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
 
+  const [selectedPeriod, setSelectedPeriod] = useState<DashboardPeriod>("today");
   const [selectedStage, setSelectedStage] = useState<TokenStage | "All">("All");
   const [selectedVisitType, setSelectedVisitType] = useState<VisitType | "All">("All");
   const [selectedBottleneck, setSelectedBottleneck] = useState<string | null>(null);
 
   useEffect(() => {
-    void dispatch(fetchSummary());
-    void dispatch(fetchBottlenecks());
-  }, [dispatch, tokenVersion, doctorVersion]);
+    void dispatch(fetchSummary(selectedPeriod));
+    void dispatch(fetchBottlenecks(selectedPeriod));
+  }, [dispatch, selectedPeriod, tokenVersion, doctorVersion]);
 
   useEffect(() => {
     void dispatch(
       fetchTokens({
+        period: selectedPeriod,
         stage: selectedStage,
         visitType: selectedVisitType,
       }),
     );
-  }, [dispatch, selectedStage, selectedVisitType, tokenVersion]);
+  }, [dispatch, selectedPeriod, selectedStage, selectedVisitType, tokenVersion]);
 
   function handleSelectBottleneck(filterValue: string) {
     setSelectedBottleneck((prev) => (prev === filterValue ? null : filterValue));
@@ -57,8 +86,8 @@ export default function AdminDashboardPage() {
           message: `${updated.tokenNumber} moved to ${updated.stage}.`,
         }),
       );
-      void dispatch(fetchSummary());
-      void dispatch(fetchBottlenecks());
+      void dispatch(fetchSummary(selectedPeriod));
+      void dispatch(fetchBottlenecks(selectedPeriod));
     } catch (errorMessage) {
       dispatch(
         addToast({
@@ -72,6 +101,10 @@ export default function AdminDashboardPage() {
       );
     }
   }
+
+  const activePeriodMeta =
+    PERIOD_OPTIONS.find((option) => option.value === selectedPeriod) ??
+    PERIOD_OPTIONS[0];
 
   const totalTokens = summary?.totalTokensToday.count ?? 0;
   const deltaPct = summary?.totalTokensToday.deltaPctVsYesterday ?? 0;
@@ -99,12 +132,39 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {/* Period Filter Bar */}
+      <div className="flex items-center justify-end mb-4">
+        <div
+          className="inline-flex items-center gap-1 rounded-xl bg-white p-1 border border-[#E2E8F0] shadow-xs"
+          role="group"
+          aria-label="Dashboard date range filter"
+        >
+          {PERIOD_OPTIONS.map((option) => {
+            const active = selectedPeriod === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setSelectedPeriod(option.value)}
+                className={`px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#0F172A] text-white"
+                    : "text-[#475569] hover:bg-[#F1F5F9]"
+                }`}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Top Row: 4-Up KPI Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         <KpiBentoCard
-          title="Total Tokens Today"
+          title={activePeriodMeta.kpiTitle}
           value={totalTokens}
-          deltaLabel={`${deltaPrefix} vs. yesterday`}
+          deltaLabel={`${deltaPrefix} ${activePeriodMeta.comparisonLabel}`}
           deltaTone={deltaPct >= 0 ? "positive" : "critical"}
           sparklinePoints={[Math.max(0, totalTokens - 6), Math.max(0, totalTokens - 3), Math.max(0, totalTokens - 1), totalTokens]}
           sparklineColor="#0D9488"

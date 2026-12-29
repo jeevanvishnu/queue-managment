@@ -19,6 +19,18 @@ export interface UaeOperationalDayBounds {
   endOfDay: Date;
 }
 
+export type UaeOperationalPeriod = "today" | "weekly" | "monthly";
+
+export interface UaeOperationalDateRange {
+  period: UaeOperationalPeriod;
+  startDate: string;
+  endDate: string;
+  startAt: Date;
+  endAt: Date;
+  prevStartAt: Date;
+  prevEndAt: Date;
+}
+
 /**
  * Extracts calendar date and clock time components in UAE time (Asia/Dubai).
  */
@@ -113,4 +125,34 @@ export function getUaeOperationalDayBounds(
  */
 export function getUaeOperationalDate(date: Date = new Date()): string {
   return getUaeOperationalDayBounds(date).operationalDate;
+}
+
+/**
+ * Returns UAE operational date bounds (`YYYY-MM-DD` and `Date` timestamps) for
+ * `"today"`, `"weekly"` (last 7 operational days), or `"monthly"` (last 30 operational days),
+ * along with the immediately preceding period for delta comparisons.
+ */
+export function getUaeOperationalDateRange(
+  period: UaeOperationalPeriod = "today",
+  now: Date = new Date(),
+): UaeOperationalDateRange {
+  const { operationalDate: endDate, startOfDay, endOfDay } =
+    getUaeOperationalDayBounds(now);
+  const days = period === "monthly" ? 30 : period === "weekly" ? 7 : 1;
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  const startAt = new Date(startOfDay.getTime() - (days - 1) * dayMs);
+  const startDate = getUaeOperationalDate(startAt);
+  const prevEndAt = startAt;
+  const prevStartAt = new Date(startAt.getTime() - days * dayMs);
+
+  return {
+    period,
+    startDate,
+    endDate,
+    startAt,
+    endAt: endOfDay,
+    prevStartAt,
+    prevEndAt,
+  };
 }

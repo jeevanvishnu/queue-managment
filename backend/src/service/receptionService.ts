@@ -1,3 +1,4 @@
+import { getUaeOperationalDate } from "../config/uaeTime.js";
 import type { Token, VisitType } from "../models/tokenModel.js";
 import {
   countTokensSentToVitalSigns,
@@ -29,9 +30,10 @@ function computeElapsedMinutes(from: Date, now: Date): number {
  * Returns Receptionist Console KPI summary.
  */
 export async function getReceptionSummary(): Promise<ReceptionSummaryResult> {
+  const today = getUaeOperationalDate();
   const [receptionTokens, sentToVitalSigns] = await Promise.all([
-    findReceptionTokensFifo(),
-    countTokensSentToVitalSigns(),
+    findReceptionTokensFifo(today),
+    countTokensSentToVitalSigns(today),
   ]);
 
   const activeCall = receptionTokens.find(
@@ -54,7 +56,8 @@ export async function getReceptionSummary(): Promise<ReceptionSummaryResult> {
 export async function getReceptionQueue(
   visitType?: ReceptionQueueFilter,
 ): Promise<ReceptionQueueResult> {
-  const receptionTokens = await findReceptionTokensFifo();
+  const today = getUaeOperationalDate();
+  const receptionTokens = await findReceptionTokensFifo(today);
   const now = new Date();
 
   const appointmentWaitingCount = receptionTokens.filter(

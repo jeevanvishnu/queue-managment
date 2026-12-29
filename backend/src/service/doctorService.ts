@@ -319,11 +319,14 @@ export async function getDoctorConsole(
   }
 
   const now = new Date();
-  const { startOfDay: startOfToday, endOfDay: startOfTomorrow } =
-    getUaeOperationalDayBounds(now);
+  const {
+    operationalDate: today,
+    startOfDay: startOfToday,
+    endOfDay: startOfTomorrow,
+  } = getUaeOperationalDayBounds(now);
 
   const [consultationTokens, completedToday] = await Promise.all([
-    findDoctorConsultationTokensFifo(doctorId),
+    findDoctorConsultationTokensFifo(doctorId, today),
     countDoctorCompletedToday(doctorId, startOfToday, startOfTomorrow),
   ]);
 

@@ -218,16 +218,23 @@ export async function deleteDoctorById(id: string): Promise<Doctor | null> {
 }
 
 /**
- * Returns Consultation tokens for a doctor ordered strictly FIFO (stageUpdatedAt ASC, issuedAt ASC).
+ * Returns Consultation tokens for a doctor on the given operational date ordered strictly FIFO.
  */
 export async function findDoctorConsultationTokensFifo(
   doctorId: string,
+  tokenDate: string,
 ): Promise<Token[]> {
   const db = getDatabase();
   return db
     .select()
     .from(tokens)
-    .where(and(eq(tokens.doctorId, doctorId), eq(tokens.stage, "Consultation")))
+    .where(
+      and(
+        eq(tokens.doctorId, doctorId),
+        eq(tokens.stage, "Consultation"),
+        eq(tokens.tokenDate, tokenDate),
+      ),
+    )
     .orderBy(asc(tokens.stageUpdatedAt), asc(tokens.issuedAt));
 }
 

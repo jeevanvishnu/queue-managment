@@ -19,11 +19,11 @@ export interface PublicDoctorTvRow {
 }
 
 /**
- * Returns currently called (In Progress) Reception tokens ordered FIFO.
+ * Returns currently called (In Progress) Reception tokens for the given operational date ordered FIFO.
  */
-export async function findPublicReceptionTvRows(): Promise<
-  PublicReceptionTvRow[]
-> {
+export async function findPublicReceptionTvRows(
+  tokenDate: string,
+): Promise<PublicReceptionTvRow[]> {
   const db = getDatabase();
   return db
     .select({
@@ -33,14 +33,22 @@ export async function findPublicReceptionTvRows(): Promise<
       status: tokens.status,
     })
     .from(tokens)
-    .where(and(eq(tokens.stage, "Reception"), eq(tokens.status, "In Progress")))
+    .where(
+      and(
+        eq(tokens.stage, "Reception"),
+        eq(tokens.status, "In Progress"),
+        eq(tokens.tokenDate, tokenDate),
+      ),
+    )
     .orderBy(asc(tokens.stageUpdatedAt), asc(tokens.issuedAt));
 }
 
 /**
- * Returns currently called (In Progress) Vital Signs and Consultation tokens with room and doctor info, ordered FIFO.
+ * Returns currently called (In Progress) Vital Signs and Consultation tokens for the given operational date.
  */
-export async function findPublicDoctorTvRows(): Promise<PublicDoctorTvRow[]> {
+export async function findPublicDoctorTvRows(
+  tokenDate: string,
+): Promise<PublicDoctorTvRow[]> {
   const db = getDatabase();
   const rows = await db
     .select({
@@ -59,6 +67,7 @@ export async function findPublicDoctorTvRows(): Promise<PublicDoctorTvRow[]> {
       and(
         inArray(tokens.stage, ["Vital Signs", "Consultation"]),
         eq(tokens.status, "In Progress"),
+        eq(tokens.tokenDate, tokenDate),
       ),
     )
     .orderBy(asc(tokens.stageUpdatedAt), asc(tokens.issuedAt));

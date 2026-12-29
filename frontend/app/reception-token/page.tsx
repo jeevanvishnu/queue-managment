@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { PublicAdCarousel } from "@/components/display/PublicAdCarousel";
 import { TvOfflineState } from "@/components/display/TvOfflineState";
+import { useTokenCallNotification } from "@/components/display/useTokenCallNotification";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { fetchPublicReceptionTvDisplay } from "@/lib/store/slices/tvDisplaySlice";
 import { createClinicWsClient } from "@/lib/wsClient";
@@ -13,6 +14,11 @@ export default function ReceptionTokenPage() {
   const { reception, loadingReception } = useAppSelector(
     (state) => state.tvDisplay,
   );
+  const rows = reception?.rows ?? [];
+  const { highlightedTokenIds, triggerTokenCall } = useTokenCallNotification({
+    rows,
+    hasLoaded: Boolean(reception),
+  });
 
   useEffect(() => {
     void dispatch(fetchPublicReceptionTvDisplay())
@@ -23,6 +29,13 @@ export default function ReceptionTokenPage() {
 
     const wsClient = createClinicWsClient({
       onMessage: (message) => {
+        if (
+          (message.event === "token:called" ||
+            message.event === "token:recalled") &&
+          message.payload.stage === "Reception"
+        ) {
+          triggerTokenCall(message.payload.id);
+        }
         if (
           message.event === "tv:config_updated" ||
           message.event === "ads:updated" ||
@@ -36,7 +49,7 @@ export default function ReceptionTokenPage() {
     return () => {
       wsClient.disconnect();
     };
-  }, [dispatch]);
+  }, [dispatch, triggerTokenCall]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -49,7 +62,6 @@ export default function ReceptionTokenPage() {
     return <TvOfflineState offlineMessage={reception.offlineMessage} />;
   }
 
-  const rows = reception?.rows ?? [];
   const ads = reception?.ads ?? [];
   const bottomTexts = reception?.bottomTexts ?? [];
   const hasAds = ads.length > 0 || bottomTexts.length > 0;
@@ -90,11 +102,16 @@ export default function ReceptionTokenPage() {
             {loadingReception && !reception ? null : rows.length === 0 ? null : (
               rows.map((row) => {
                 const isCalling = row.status === "In Progress";
+                const isHighlighted = highlightedTokenIds.has(row.id);
                 return (
                   <div
                     key={row.id}
-                    className={`grid grid-cols-2 items-center ${
-                      isCalling ? "bg-[#F0FDFA]" : "bg-white"
+                    className={`grid grid-cols-2 items-center transition-colors duration-300 ${
+                      isHighlighted
+                        ? "animate-pulse bg-[#CCFBF1] ring-2 ring-inset ring-[#0F5E59]"
+                        : isCalling
+                          ? "bg-[#F0FDFA]"
+                          : "bg-white"
                     }`}
                   >
                     <div className="py-7 px-4 text-center border-r-2 border-black">
