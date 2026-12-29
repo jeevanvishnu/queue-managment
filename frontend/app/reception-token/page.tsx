@@ -34,7 +34,10 @@ export default function ReceptionTokenPage() {
             message.event === "token:recalled") &&
           message.payload.stage === "Reception"
         ) {
-          triggerTokenCall(message.payload.id);
+          triggerTokenCall(message.payload.id, {
+            tokenNumber: message.payload.tokenNumber,
+            location: message.payload.assignedTo,
+          });
         }
         if (
           message.event === "tv:config_updated" ||

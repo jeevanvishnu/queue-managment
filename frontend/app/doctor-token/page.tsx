@@ -33,7 +33,10 @@ export default function DoctorTokenPage() {
           (message.payload.stage === "Vital Signs" ||
             message.payload.stage === "Consultation")
         ) {
-          triggerTokenCall(message.payload.id);
+          triggerTokenCall(message.payload.id, {
+            tokenNumber: message.payload.tokenNumber,
+            location: message.payload.assignedTo,
+          });
         }
         if (
           message.event === "tv:config_updated" ||

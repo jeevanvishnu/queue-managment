@@ -9,6 +9,14 @@ const POLL_DEDUP_WINDOW_MS = 3000;
 interface TvQueueRow {
   id: string;
   status: string;
+  tokenNumber?: string;
+  counter?: string;
+  room?: string;
+}
+
+export interface TokenAnnouncement {
+  tokenNumber?: string;
+  location?: string;
 }
 
 interface UseTokenCallNotificationOptions {
@@ -16,8 +24,29 @@ interface UseTokenCallNotificationOptions {
   hasLoaded: boolean;
 }
 
+function formatTokenForSpeech(tokenNumber: string): string {
+  return tokenNumber.trim().split("").join(" ");
+}
+
+function buildAnnouncementText(
+  announcement?: TokenAnnouncement,
+): string | null {
+  const tokenNumber = announcement?.tokenNumber?.trim();
+  if (!tokenNumber) {
+    return null;
+  }
+
+  const spokenToken = formatTokenForSpeech(tokenNumber);
+  const location = announcement?.location?.trim();
+  if (location) {
+    return `Attention please. Token number, ${spokenToken}, please proceed to ${location}.`;
+  }
+
+  return `Attention please. Token number, ${spokenToken}.`;
+}
+
 /**
- * Manages temporary row highlighting and audio notification when a token is called or recalled on TV displays.
+ * Manages temporary row highlighting, chime, and spoken announcement when a token is called or recalled on TV displays.
  */
 export function useTokenCallNotification({
   rows,
@@ -29,11 +58,110 @@ export function useTokenCallNotification({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef(false);
+  const speechUnlockedRef = useRef(false);
   const pendingPlayRef = useRef(false);
+  const pendingAnnouncementRef = useRef<string | null>(null);
+  const activeUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakDelayTimerRef = useRef<number | null>(null);
+  const audioFallbackTimerRef = useRef<number | null>(null);
+  const rowsRef = useRef<TvQueueRow[]>(rows);
   const highlightTimersRef = useRef<Map<string, number>>(new Map());
   const lastTriggeredAtRef = useRef<Map<string, number>>(new Map());
   const hasInitializedRef = useRef(false);
   const previousInProgressIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
+  const unlockSpeechSynthesis = useCallback(() => {
+    if (
+      speechUnlockedRef.current ||
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) {
+      return;
+    }
+
+    speechUnlockedRef.current = true;
+    const synth = window.speechSynthesis;
+    synth.getVoices();
+    if (synth.paused) {
+      synth.resume();
+    }
+
+    const primer = new SpeechSynthesisUtterance("");
+    primer.volume = 0;
+    synth.speak(primer);
+  }, []);
+
+  const speakAnnouncement = useCallback((text: string) => {
+    if (
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) {
+      return;
+    }
+
+    if (speakDelayTimerRef.current !== null) {
+      window.clearTimeout(speakDelayTimerRef.current);
+      speakDelayTimerRef.current = null;
+    }
+
+    const synth = window.speechSynthesis;
+    const startSpeaking = () => {
+      if (synth.paused) {
+        synth.resume();
+      }
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "en-US";
+      utterance.volume = 1;
+      utterance.rate = 0.85;
+      utterance.pitch = 1.1;
+
+      const voices = synth.getVoices();
+      const femaleVoice = voices.find((voice) =>
+        /female|zira|samantha|heera|hazel|aria|jenny|susan|linda|eva|victoria|karen/i.test(
+          voice.name,
+        ),
+      );
+      const preferredVoice =
+        femaleVoice ??
+        voices.find((voice) => voice.lang.toLowerCase().startsWith("en-us")) ??
+        voices.find((voice) => voice.lang.toLowerCase().startsWith("en"));
+      if (preferredVoice) {
+        utterance.voice = preferredVoice;
+      }
+
+      activeUtteranceRef.current = utterance;
+      utterance.onend = () => {
+        if (activeUtteranceRef.current === utterance) {
+          activeUtteranceRef.current = null;
+        }
+      };
+      utterance.onerror = () => {
+        if (activeUtteranceRef.current === utterance) {
+          activeUtteranceRef.current = null;
+        }
+      };
+
+      synth.speak(utterance);
+    };
+
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      speakDelayTimerRef.current = window.setTimeout(() => {
+        speakDelayTimerRef.current = null;
+        startSpeaking();
+      }, 60);
+      return;
+    }
+
+    startSpeaking();
+  }, []);
 
   const getOrCreateAudio = useCallback((): HTMLAudioElement | null => {
     if (typeof window === "undefined") {
@@ -48,40 +176,95 @@ export function useTokenCallNotification({
     return audioRef.current;
   }, []);
 
-  const playNotificationSound = useCallback(() => {
-    const audio = getOrCreateAudio();
-    if (!audio) {
-      return;
-    }
+  const playNotificationSound = useCallback(
+    (announcementText: string | null) => {
+      if (audioFallbackTimerRef.current !== null) {
+        window.clearTimeout(audioFallbackTimerRef.current);
+        audioFallbackTimerRef.current = null;
+      }
 
-    audio.muted = false;
-    audio.currentTime = 0;
-    void audio
-      .play()
-      .then(() => {
-        audioUnlockedRef.current = true;
-        pendingPlayRef.current = false;
-      })
-      .catch((error: unknown) => {
-        const isAutoplayBlocked =
-          error instanceof DOMException && error.name === "NotAllowedError";
-        if (isAutoplayBlocked) {
-          pendingPlayRef.current = true;
+      const audio = getOrCreateAudio();
+      if (!audio) {
+        if (announcementText) {
+          speakAnnouncement(announcementText);
         }
-      });
-  }, [getOrCreateAudio]);
+        return;
+      }
+
+      let hasSpoken = false;
+      const speakOnce = () => {
+        if (hasSpoken) {
+          return;
+        }
+        hasSpoken = true;
+        if (audioFallbackTimerRef.current !== null) {
+          window.clearTimeout(audioFallbackTimerRef.current);
+          audioFallbackTimerRef.current = null;
+        }
+        audio.onended = null;
+        audio.onerror = null;
+        if (announcementText) {
+          pendingAnnouncementRef.current = null;
+          speakAnnouncement(announcementText);
+        }
+      };
+
+      audio.onended = speakOnce;
+      audio.onerror = speakOnce;
+      audio.muted = false;
+      audio.currentTime = 0;
+
+      const fallbackDelayMs =
+        Number.isFinite(audio.duration) && audio.duration > 0
+          ? Math.ceil(audio.duration * 1000) + 250
+          : 2500;
+      audioFallbackTimerRef.current = window.setTimeout(
+        speakOnce,
+        fallbackDelayMs,
+      );
+
+      void audio
+        .play()
+        .then(() => {
+          audioUnlockedRef.current = true;
+          pendingPlayRef.current = false;
+        })
+        .catch((error: unknown) => {
+          const isAutoplayBlocked =
+            error instanceof DOMException && error.name === "NotAllowedError";
+          if (isAutoplayBlocked) {
+            pendingPlayRef.current = true;
+            pendingAnnouncementRef.current = announcementText;
+            if (audioFallbackTimerRef.current !== null) {
+              window.clearTimeout(audioFallbackTimerRef.current);
+              audioFallbackTimerRef.current = null;
+            }
+            audio.onended = null;
+            audio.onerror = null;
+            return;
+          }
+          speakOnce();
+        });
+    },
+    [getOrCreateAudio, speakAnnouncement],
+  );
 
   useEffect(() => {
     getOrCreateAudio();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
 
     const unlockAudio = () => {
+      unlockSpeechSynthesis();
+
       const audio = getOrCreateAudio();
       if (!audio || audioUnlockedRef.current) {
         return;
       }
 
       if (pendingPlayRef.current) {
-        playNotificationSound();
+        playNotificationSound(pendingAnnouncementRef.current);
         return;
       }
 
@@ -109,12 +292,22 @@ export function useTokenCallNotification({
       window.removeEventListener("keydown", unlockAudio);
       window.removeEventListener("touchstart", unlockAudio);
     };
-  }, [getOrCreateAudio, playNotificationSound]);
+  }, [getOrCreateAudio, playNotificationSound, unlockSpeechSynthesis]);
 
   const triggerTokenCall = useCallback(
-    (tokenId: string) => {
+    (tokenId: string, announcement?: TokenAnnouncement) => {
       lastTriggeredAtRef.current.set(tokenId, Date.now());
-      playNotificationSound();
+
+      const matchedRow = rowsRef.current.find((row) => row.id === tokenId);
+      const resolvedAnnouncement: TokenAnnouncement = {
+        tokenNumber: announcement?.tokenNumber ?? matchedRow?.tokenNumber,
+        location:
+          announcement?.location?.trim() ||
+          matchedRow?.room ||
+          matchedRow?.counter,
+      };
+
+      playNotificationSound(buildAnnouncementText(resolvedAnnouncement));
 
       setHighlightedTokenIds((prev) => {
         const next = new Set(prev);
@@ -179,9 +372,23 @@ export function useTokenCallNotification({
         window.clearTimeout(timer);
       }
       timers.clear();
+      if (speakDelayTimerRef.current !== null) {
+        window.clearTimeout(speakDelayTimerRef.current);
+        speakDelayTimerRef.current = null;
+      }
+      if (audioFallbackTimerRef.current !== null) {
+        window.clearTimeout(audioFallbackTimerRef.current);
+        audioFallbackTimerRef.current = null;
+      }
       if (audioRef.current) {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
         audioRef.current.pause();
         audioRef.current = null;
+      }
+      activeUtteranceRef.current = null;
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
       }
     };
   }, []);
