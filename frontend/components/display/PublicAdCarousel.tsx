@@ -70,14 +70,14 @@ export function PublicAdCarousel({
 
   return (
     <div className="relative w-full h-full bg-black overflow-hidden flex flex-col">
-      <div className="relative flex-1 min-h-0 flex items-center justify-center">
+      <div className="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden">
         {currentAd.mediaType === "image" ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             key={currentAd.id}
             src={currentAd.cloudinaryUrl}
             alt={currentAd.title}
-            className="w-full h-full object-cover object-center"
+            className="w-full h-full object-fill"
           />
         ) : (
           <video
@@ -87,7 +87,7 @@ export function PublicAdCarousel({
             muted
             loop
             playsInline
-            className="w-full h-full object-cover object-center"
+            className="w-full h-full object-fill"
           />
         )}
       </div>

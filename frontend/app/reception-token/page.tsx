@@ -138,7 +138,7 @@ export default function ReceptionTokenPage() {
         {hasAds && (
           <aside
             aria-label="Clinic Promotions"
-            className="bg-black h-[360px] lg:h-full overflow-hidden"
+            className="bg-black h-[360px] lg:h-screen lg:sticky lg:top-0 overflow-hidden"
           >
             <PublicAdCarousel ads={ads} bottomTexts={bottomTexts} />
           </aside>
