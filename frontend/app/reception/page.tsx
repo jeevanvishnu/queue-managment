@@ -42,9 +42,9 @@ export default function ReceptionPage() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [vitalModalOpen, setVitalModalOpen] = useState(false);
-  const [tokenModalMode, setTokenModalMode] = useState<"reception" | "doctor">(
-    "reception",
-  );
+  const [tokenModalMode, setTokenModalMode] = useState<
+    "reception" | "vital" | "doctor"
+  >("reception");
   const [newPatientName, setNewPatientName] = useState("");
   const [newComments, setNewComments] = useState("");
   const [newDoctorId, setNewDoctorId] = useState<string>("");
@@ -237,7 +237,7 @@ export default function ReceptionPage() {
     }
   }
 
-  async function handleCreateVitalSubmit(event: React.FormEvent) {
+  async function handleCreateTokenSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!newPatientName.trim()) {
       setFormError("Patient name is required.");
@@ -284,12 +284,14 @@ export default function ReceptionPage() {
     }
 
     try {
+      const selectedDoctorId =
+        tokenModalMode === "doctor" && newDoctorId ? newDoctorId : undefined;
       const created = await dispatch(
         createVitalToken({
           patientName: newPatientName.trim(),
           comments: newComments.trim() || undefined,
           visitType: "Walk-in",
-          doctorId: newDoctorId || undefined,
+          doctorId: selectedDoctorId,
         }),
       ).unwrap();
       setCreatedVitalToken(created);
@@ -297,12 +299,16 @@ export default function ReceptionPage() {
       setNewComments("");
       setFormError(null);
       showNotice(
-        `Created doctor token ${created.tokenNumber} for Vital Counter.`,
+        selectedDoctorId
+          ? `Created doctor token ${created.tokenNumber} for Vital Counter.`
+          : `Created vital token ${created.tokenNumber} for Vital Counter.`,
       );
       dispatch(
         addToast({
           variant: "success",
-          title: "Doctor Token created",
+          title: selectedDoctorId
+            ? "Doctor Token created"
+            : "Vital Token created",
           message: `Token ${created.tokenNumber} sent to Vital Signs.`,
         }),
       );
@@ -311,7 +317,7 @@ export default function ReceptionPage() {
       const message =
         typeof errorMessage === "string"
           ? errorMessage
-          : "Could not create doctor token.";
+          : "Could not create token.";
       setFormError(message);
       dispatch(
         addToast({
@@ -520,23 +526,12 @@ export default function ReceptionPage() {
                   setFormError(null);
                   setCreatedVitalToken(null);
                   setTokenModalMode("reception");
-                  setVitalModalOpen(true);
-                }}
-                className="px-3 py-2 rounded-lg bg-[#F1F1F4] hover:bg-[#E4E4E7] text-[#141418] text-[13px] font-medium whitespace-nowrap tactile-press"
-              >
-                + Reception Token
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setFormError(null);
-                  setCreatedVitalToken(null);
-                  setTokenModalMode("doctor");
+                  setNewDoctorId("");
                   setVitalModalOpen(true);
                 }}
                 className="px-3 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-[13px] font-medium whitespace-nowrap tactile-press"
               >
-                + Doctor Token
+                + Create Token
               </button>
               <button
                 type="button"
@@ -725,26 +720,18 @@ export default function ReceptionPage() {
         </section>
       </div>
 
-      {/* Create Reception / Doctor Token Modal */}
+      {/* Create Token Modal */}
       <ModalDialog
         open={vitalModalOpen}
         onClose={() => {
           setVitalModalOpen(false);
           setCreatedVitalToken(null);
         }}
-        title={
-          createdVitalToken
-            ? ""
-            : tokenModalMode === "doctor"
-              ? "Create Doctor Token"
-              : "Create Reception Token"
-        }
+        title={createdVitalToken ? "" : "Create Token"}
         subtitle={
           createdVitalToken
             ? undefined
-            : tokenModalMode === "doctor"
-              ? "Issue a new doctor token and send the patient directly to the Vital Signs queue"
-              : "Issue a new reception token and add the patient to the Reception queue"
+            : "Enter patient details and select Reception, Vital, or a Consulting Doctor"
         }
       >
         {createdVitalToken ? (
@@ -779,15 +766,31 @@ export default function ReceptionPage() {
               <div className="flex items-center justify-between">
                 <span className="text-[#71717A]">SERVICE</span>
                 <span className="font-medium">
-                  {tokenModalMode === "doctor"
-                    ? "Doctor Consultation"
-                    : "Reception"}
+                  {(() => {
+                    if (tokenModalMode === "doctor") {
+                      const slipDoctor = doctors.find(
+                        (doc) =>
+                          doc.id ===
+                          (createdVitalToken.doctorId ?? newDoctorId),
+                      );
+                      if (slipDoctor) {
+                        const displayName = formatDoctorName(slipDoctor);
+                        return displayName.toLowerCase().startsWith("dr")
+                          ? displayName
+                          : `Dr. ${displayName}`;
+                      }
+                      return "Doctor Consultation";
+                    }
+                    return tokenModalMode === "vital"
+                      ? "Vital Signs"
+                      : "Reception";
+                  })()}
                 </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#71717A]">NEXT STAGE</span>
                 <span className="font-medium">
-                  {tokenModalMode === "doctor" ? "Vital Signs" : "Reception"}
+                  {tokenModalMode === "reception" ? "Reception" : "Vital Signs"}
                 </span>
               </div>
             </div>
@@ -830,7 +833,7 @@ export default function ReceptionPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleCreateVitalSubmit} className="flex flex-col gap-4">
+          <form onSubmit={handleCreateTokenSubmit} className="flex flex-col gap-4">
           {formError && (
             <div className="px-3.5 py-2.5 rounded-lg bg-[#FDF2F6] text-[#BE1F54] text-[13px] font-medium">
               {formError}
@@ -858,30 +861,69 @@ export default function ReceptionPage() {
               rows={3}
               value={newComments}
               onChange={(e) => setNewComments(e.target.value)}
-              placeholder="Add any reception notes or comments..."
+              placeholder="Enter reception notes or comments"
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
             />
           </div>
 
-          {tokenModalMode === "doctor" && (
-            <div>
-              <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
-                Assign Consulting Doctor
-              </label>
-              <select
-                value={newDoctorId}
-                onChange={(e) => setNewDoctorId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+          <div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setTokenModalMode("reception");
+                  setNewDoctorId("");
+                }}
+                className={`px-3 py-2.5 rounded-lg text-[12px] font-semibold uppercase tracking-wide transition-colors tactile-press ${
+                  tokenModalMode === "reception"
+                    ? "bg-[#0D9488] text-white ring-2 ring-[#0D9488]/30"
+                    : "bg-[#ECFEFF] text-[#0E7490] border border-[#A5F3FC] hover:bg-[#CFFAFE]"
+                }`}
               >
-                <option value="">Unassigned (assign at Vitals)</option>
-                {doctors.map((doc) => (
-                  <option key={doc.id} value={doc.id}>
-                    {formatDoctorName(doc)} — {doc.specialty} ({doc.room})
-                  </option>
-                ))}
-              </select>
+                RECEPTION
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTokenModalMode("vital");
+                  setNewDoctorId("");
+                }}
+                className={`px-3 py-2.5 rounded-lg text-[12px] font-semibold uppercase tracking-wide transition-colors tactile-press ${
+                  tokenModalMode === "vital"
+                    ? "bg-[#0D9488] text-white ring-2 ring-[#0D9488]/30"
+                    : "bg-[#ECFEFF] text-[#0E7490] border border-[#A5F3FC] hover:bg-[#CFFAFE]"
+                }`}
+              >
+                VITAL
+              </button>
+              {doctors.map((doc) => {
+                const isSelected =
+                  tokenModalMode === "doctor" && newDoctorId === doc.id;
+                const displayName = formatDoctorName(doc);
+                const label = displayName.toLowerCase().startsWith("dr")
+                  ? displayName
+                  : `Dr. ${displayName}`;
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => {
+                      setTokenModalMode("doctor");
+                      setNewDoctorId(doc.id);
+                    }}
+                    title={`${label} — ${doc.specialty} (${doc.room})`}
+                    className={`px-3 py-2.5 rounded-lg text-[12px] font-semibold uppercase tracking-wide truncate transition-colors tactile-press ${
+                      isSelected
+                        ? "bg-[#0D9488] text-white ring-2 ring-[#0D9488]/30"
+                        : "bg-[#ECFEFF] text-[#0E7490] border border-[#A5F3FC] hover:bg-[#CFFAFE]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E4E4E7]">
             <button
@@ -896,11 +938,7 @@ export default function ReceptionPage() {
               disabled={submitting}
               className="px-4 py-2 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-[13px] font-medium text-white tactile-press disabled:opacity-50"
             >
-              {submitting
-                ? "Creating..."
-                : tokenModalMode === "doctor"
-                  ? "Create Doctor Token"
-                  : "Create Reception Token"}
+              {submitting ? "Creating..." : "Create Token"}
             </button>
           </div>
         </form>

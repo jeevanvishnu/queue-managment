@@ -22,6 +22,7 @@
 19. Doctor Console Own-Status Selector (`updateDoctorConsoleStatus` thunk in `lib/store/slices/doctorConsoleSlice.ts`, permission-gated `My Status` selector & `StatusPill` in `app/doctor/page.tsx` using `perm-7` / `perm-5` with `sonner` `toast.promise`)
 20. Today-Only Operational Queues & Dashboard Period Filter (`Today` / `Weekly` / `Monthly` filter on `app/admin/page.tsx` & `lib/store/slices/dashboardSlice.ts`, backed by `period` query param on `/api/dashboard/*` and `tokenDate` today-only filtering on `/reception`, `/vitals`, `/doctor`, and `/reception-token` / `/doctor-token`)
 21. TV Display Spoken Token Announcements (`components/display/useTokenCallNotification.ts`, `app/reception-token/page.tsx`, `app/doctor-token/page.tsx` — Web Speech API `speechSynthesis` callout after chime when Reception, Vitals, or Doctor calls/recalls a token)
+22. Unified Reception Create Token Modal (`app/reception/page.tsx` — replaced `+ Reception Token` and `+ Doctor Token` buttons with a single `+ Create Token` button and unified modal with `RECEPTION`, `VITAL`, and dynamic doctor selection buttons plus printable thermal slip)
 
 ## Next
 

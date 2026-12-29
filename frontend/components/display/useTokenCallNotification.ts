@@ -12,6 +12,7 @@ interface TvQueueRow {
   tokenNumber?: string;
   counter?: string;
   room?: string;
+  doctor?: string;
 }
 
 export interface TokenAnnouncement {
@@ -123,20 +124,28 @@ export function useTokenCallNotification({
       utterance.pitch = 1.1;
 
       const voices = synth.getVoices();
-      const femaleVoice = voices.find((voice) =>
-        /female|zira|samantha|heera|hazel|aria|jenny|susan|linda|eva|victoria|karen/i.test(
-          voice.name,
-        ),
-      );
+      const femalePattern =
+        /female|zira|samantha|heera|hazel|aria|jenny|susan|linda|eva|victoria|karen/i;
       const preferredVoice =
-        femaleVoice ??
+        voices.find(
+          (voice) => voice.localService && femalePattern.test(voice.name),
+        ) ??
+        voices.find((voice) => femalePattern.test(voice.name)) ??
+        voices.find(
+          (voice) =>
+            voice.localService && voice.lang.toLowerCase().startsWith("en"),
+        ) ??
         voices.find((voice) => voice.lang.toLowerCase().startsWith("en-us")) ??
         voices.find((voice) => voice.lang.toLowerCase().startsWith("en"));
       if (preferredVoice) {
         utterance.voice = preferredVoice;
       }
 
+      let hasStarted = false;
       activeUtteranceRef.current = utterance;
+      utterance.onstart = () => {
+        hasStarted = true;
+      };
       utterance.onend = () => {
         if (activeUtteranceRef.current === utterance) {
           activeUtteranceRef.current = null;
@@ -149,6 +158,23 @@ export function useTokenCallNotification({
       };
 
       synth.speak(utterance);
+
+      window.setTimeout(() => {
+        if (!hasStarted && activeUtteranceRef.current === utterance) {
+          if (synth.paused) {
+            synth.resume();
+          }
+          if (!synth.speaking && !synth.pending) {
+            const fallbackUtterance = new SpeechSynthesisUtterance(text);
+            fallbackUtterance.lang = "en-US";
+            fallbackUtterance.volume = 1;
+            fallbackUtterance.rate = 0.85;
+            fallbackUtterance.pitch = 1.1;
+            activeUtteranceRef.current = fallbackUtterance;
+            synth.speak(fallbackUtterance);
+          }
+        }
+      }, 600);
     };
 
     if (synth.speaking || synth.pending) {
@@ -283,14 +309,33 @@ export function useTokenCallNotification({
         });
     };
 
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        "speechSynthesis" in window &&
+        window.speechSynthesis.paused
+      ) {
+        window.speechSynthesis.resume();
+      }
+    };
+
+    const speechKeepAliveTimer = window.setInterval(() => {
+      if ("speechSynthesis" in window && window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    }, 10000);
+
     window.addEventListener("pointerdown", unlockAudio, { passive: true });
     window.addEventListener("keydown", unlockAudio, { passive: true });
     window.addEventListener("touchstart", unlockAudio, { passive: true });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      window.clearInterval(speechKeepAliveTimer);
       window.removeEventListener("pointerdown", unlockAudio);
       window.removeEventListener("keydown", unlockAudio);
       window.removeEventListener("touchstart", unlockAudio);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [getOrCreateAudio, playNotificationSound, unlockSpeechSynthesis]);
 
@@ -299,12 +344,13 @@ export function useTokenCallNotification({
       lastTriggeredAtRef.current.set(tokenId, Date.now());
 
       const matchedRow = rowsRef.current.find((row) => row.id === tokenId);
+      const fallbackLocation =
+        matchedRow?.doctor === "Vital Counter" && matchedRow.room
+          ? `${matchedRow.room}, Vital Counter`
+          : matchedRow?.room || matchedRow?.counter;
       const resolvedAnnouncement: TokenAnnouncement = {
         tokenNumber: announcement?.tokenNumber ?? matchedRow?.tokenNumber,
-        location:
-          announcement?.location?.trim() ||
-          matchedRow?.room ||
-          matchedRow?.counter,
+        location: announcement?.location?.trim() || fallbackLocation,
       };
 
       playNotificationSound(buildAnnouncementText(resolvedAnnouncement));

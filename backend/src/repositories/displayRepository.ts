@@ -82,8 +82,8 @@ export async function findPublicDoctorTvRows(
       return {
         id: row.id,
         tokenNumber: row.tokenNumber,
-        room: row.assignedTo,
-        doctor: doctorName,
+        room: row.assignedTo.trim() || "Room —",
+        doctor: "Vital Counter",
         status: row.status,
       };
     }

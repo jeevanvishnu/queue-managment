@@ -137,12 +137,20 @@ export function initWebSocketServer(
     clients.add(conn);
     logger.info(`WebSocket client connected (active: ${clients.size})`);
 
+    const pingTimer = setInterval(() => {
+      if (conn.connected) {
+        conn.ping("keepalive");
+      }
+    }, 25000);
+
     conn.on("close", () => {
+      clearInterval(pingTimer);
       clients.delete(conn);
       logger.info(`WebSocket client disconnected (active: ${clients.size})`);
     });
 
     conn.on("error", (error: Error) => {
+      clearInterval(pingTimer);
       clients.delete(conn);
       const errCode = (error as NodeJS.ErrnoException).code;
       if (errCode === "ECONNRESET") {

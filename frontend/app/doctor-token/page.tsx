@@ -33,9 +33,16 @@ export default function DoctorTokenPage() {
           (message.payload.stage === "Vital Signs" ||
             message.payload.stage === "Consultation")
         ) {
+          const assignedLocation = message.payload.assignedTo.trim();
+          const location =
+            message.payload.stage === "Vital Signs"
+              ? assignedLocation
+                ? `${assignedLocation}, Vital Counter`
+                : "Vital Counter"
+              : assignedLocation;
           triggerTokenCall(message.payload.id, {
             tokenNumber: message.payload.tokenNumber,
-            location: message.payload.assignedTo,
+            location,
           });
         }
         if (

@@ -40,7 +40,7 @@ export default function VitalsPage() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [transferToken, setTransferToken] = useState<TokenItem | null>(null);
-  const [transferDoctorId, setTransferDoctorId] = useState<string>("");
+  const [transferDoctorId, setTransferDoctorId] = useState<string | null>(null);
 
   useEffect(() => {
     void dispatch(fetchVitalsDoctors());
@@ -155,35 +155,41 @@ export default function VitalsPage() {
   const availableDoctors = doctors.filter((doc) =>
     isDoctorAvailableForTransfer(doc.status),
   );
+  const preselectedDoctor = transferToken?.doctorId
+    ? doctors.find((d) => d.id === transferToken.doctorId)
+    : null;
+  const fallbackTransferDoctorId =
+    preselectedDoctor && isDoctorAvailableForTransfer(preselectedDoctor.status)
+      ? preselectedDoctor.id
+      : (availableDoctors[0]?.id ?? "");
+  const effectiveTransferDoctorId =
+    transferDoctorId !== null ? transferDoctorId : fallbackTransferDoctorId;
   const selectedTransferDoctor =
-    doctors.find((doc) => doc.id === transferDoctorId) ?? null;
+    doctors.find((doc) => doc.id === effectiveTransferDoctorId) ?? null;
   const isSelectedDoctorUnavailable =
     selectedTransferDoctor !== null &&
     !isDoctorAvailableForTransfer(selectedTransferDoctor.status);
 
   function handleOpenTransfer(token: TokenItem) {
     void dispatch(fetchVitalsDoctors());
-    const preselectedDoctor = doctors.find((d) => d.id === token.doctorId);
-    const defaultDoctorId =
-      preselectedDoctor && isDoctorAvailableForTransfer(preselectedDoctor.status)
-        ? preselectedDoctor.id
-        : (availableDoctors[0]?.id ?? "");
-    setTransferDoctorId(defaultDoctorId);
+    setTransferDoctorId(null);
     setTransferToken(token);
   }
 
   async function handleConfirmTransfer(event: React.FormEvent) {
     event.preventDefault();
-    if (!transferToken || !transferDoctorId.trim()) return;
+    if (!transferToken || !effectiveTransferDoctorId.trim()) return;
 
     try {
       const updated = await dispatch(
         transferVitalsToken({
           id: transferToken.id,
-          doctorId: transferDoctorId.trim(),
+          doctorId: effectiveTransferDoctorId.trim(),
         }),
       ).unwrap();
-      const doc = doctors.find((d) => d.id === transferDoctorId.trim());
+      const doc = doctors.find(
+        (d) => d.id === effectiveTransferDoctorId.trim(),
+      );
       showNotice(
         `Token ${updated.tokenNumber} transferred to ${doc ? formatDoctorName(doc) : "Doctor"}.`,
       );
@@ -472,6 +478,37 @@ export default function VitalsPage() {
         }
       >
         <form onSubmit={handleConfirmTransfer} className="flex flex-col gap-4">
+          {transferToken?.doctorId && (() => {
+            const requestedDoc = doctors.find(
+              (doc) => doc.id === transferToken.doctorId,
+            );
+            if (!requestedDoc) {
+              return null;
+            }
+            const isUnavailable = !isDoctorAvailableForTransfer(
+              requestedDoc.status,
+            );
+            return (
+              <div
+                className={`px-3.5 py-2.5 rounded-lg text-[12px] font-medium flex items-center justify-between gap-2 ${
+                  isUnavailable
+                    ? "bg-[#FDF2F6] text-[#BE1F54] border border-[#FBCFE8]"
+                    : "bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]"
+                }`}
+              >
+                <span>
+                  Assigned Doctor:{" "}
+                  <strong>{formatDoctorName(requestedDoc)}</strong> (
+                  {requestedDoc.room})
+                </span>
+                {isUnavailable && (
+                  <span className="text-[11px] font-semibold uppercase">
+                    {requestedDoc.status}
+                  </span>
+                )}
+              </div>
+            );
+          })()}
           <div>
             <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
               {doctors.length > 0 ? "Select Doctor" : "Doctor ID"}
@@ -479,15 +516,21 @@ export default function VitalsPage() {
             {doctors.length > 0 ? (
               <>
                 <select
-                  value={transferDoctorId}
+                  value={effectiveTransferDoctorId}
                   onChange={(e) => setTransferDoctorId(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                  className={`w-full px-3.5 py-2.5 rounded-lg border text-[14px] text-[#141418] focus:outline-none ${
+                    transferToken?.doctorId &&
+                    effectiveTransferDoctorId === transferToken.doctorId
+                      ? "border-[#0D9488] ring-2 ring-[#0D9488]/20 bg-[#F0FDFA]/60 focus:border-[#0D9488]"
+                      : "border-[#E4E4E7] bg-white focus:border-[#DB2C66]"
+                  }`}
                 >
                   <option value="">Select a doctor...</option>
                   {doctors.map((doc) => {
                     const isUnavailable = !isDoctorAvailableForTransfer(
                       doc.status,
                     );
+                    const isRequested = transferToken?.doctorId === doc.id;
                     return (
                       <option
                         key={doc.id}
@@ -495,6 +538,7 @@ export default function VitalsPage() {
                         disabled={isUnavailable}
                       >
                         {formatDoctorName(doc)} — {doc.specialty} ({doc.room})
+                        {isRequested ? " ★ Assigned" : ""}
                         {isUnavailable ? ` [${doc.status}]` : ""}
                       </option>
                     );
@@ -509,7 +553,7 @@ export default function VitalsPage() {
             ) : (
               <input
                 type="text"
-                value={transferDoctorId}
+                value={effectiveTransferDoctorId}
                 onChange={(e) => setTransferDoctorId(e.target.value)}
                 placeholder="Enter Doctor ID"
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] focus:outline-none focus:border-[#DB2C66]"
@@ -527,7 +571,7 @@ export default function VitalsPage() {
             <button
               type="submit"
               disabled={
-                !transferDoctorId.trim() ||
+                !effectiveTransferDoctorId.trim() ||
                 transferring ||
                 isSelectedDoctorUnavailable
               }
