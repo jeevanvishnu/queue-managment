@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getDoctorTvDisplay,
+  getFloorDisplay,
   getKioskDisplay,
   getReceptionTvDisplay,
   postKioskToken,
@@ -75,5 +76,23 @@ router.get("/tv/reception", getReceptionTvDisplay);
  *         description: Public Doctor TV payload (always 200 even when displayEnabled is false)
  */
 router.get("/tv/doctor", getDoctorTvDisplay);
+
+/**
+ * @openapi
+ * /api/display/floor/{floorSlug}:
+ *   get:
+ *     summary: Get public floor directory display for a specific floor
+ *     tags: [Public Display]
+ *     parameters:
+ *       - in: path
+ *         name: floorSlug
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Public floor display payload (always 200 even when displayEnabled is false)
+ */
+router.get("/floor/:floorSlug", getFloorDisplay);
 
 export default router;

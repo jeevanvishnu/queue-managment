@@ -49,6 +49,7 @@ export interface WebSocketEventPayloads {
   "ads:updated": Record<string, unknown>;
   "patients:updated": Record<string, unknown>;
   "user:station_updated": UserStationUpdatedEventPayload;
+  "floors:updated": Record<string, unknown>;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;
@@ -88,6 +89,7 @@ const VALID_EVENT_NAMES = new Set<string>([
   "ads:updated",
   "patients:updated",
   "user:station_updated",
+  "floors:updated",
 ]);
 
 const BASE_RECONNECT_MS = 1000;

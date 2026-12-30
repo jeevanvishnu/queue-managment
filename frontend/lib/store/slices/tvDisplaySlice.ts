@@ -2,22 +2,27 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ApiError, apiGet } from "@/lib/apiClient";
 import type {
   PublicDoctorTvDisplayPayload,
+  PublicFloorDisplayPayload,
   PublicReceptionTvDisplayPayload,
 } from "@/lib/types";
 
 export interface TvDisplayState {
   reception: PublicReceptionTvDisplayPayload | null;
   doctor: PublicDoctorTvDisplayPayload | null;
+  floorDisplay: PublicFloorDisplayPayload | null;
   loadingReception: boolean;
   loadingDoctor: boolean;
+  loadingFloorDisplay: boolean;
   error: string | null;
 }
 
 const initialState: TvDisplayState = {
   reception: null,
   doctor: null,
+  floorDisplay: null,
   loadingReception: false,
   loadingDoctor: false,
+  loadingFloorDisplay: false,
   error: null,
 };
 
@@ -72,6 +77,26 @@ export const fetchPublicDoctorTvDisplay = createAsyncThunk<
   }
 });
 
+/**
+ * Fetches public floor directory display state from GET /api/display/floor/:floorSlug.
+ */
+export const fetchPublicFloorDisplay = createAsyncThunk<
+  PublicFloorDisplayPayload,
+  string,
+  { rejectValue: string }
+>("tvDisplay/fetchFloorDisplay", async (floorSlug, { rejectWithValue }) => {
+  try {
+    return await apiGet<PublicFloorDisplayPayload>(
+      `/api/display/floor/${encodeURIComponent(floorSlug)}`,
+      { cache: "no-store" },
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatPublicTvError(error, "Could not load Floor display."),
+    );
+  }
+});
+
 const tvDisplaySlice = createSlice({
   name: "tvDisplay",
   initialState,
@@ -101,6 +126,18 @@ const tvDisplaySlice = createSlice({
       .addCase(fetchPublicDoctorTvDisplay.rejected, (state, action) => {
         state.loadingDoctor = false;
         state.error = action.payload ?? "Could not load Doctor TV display.";
+      })
+      .addCase(fetchPublicFloorDisplay.pending, (state) => {
+        state.loadingFloorDisplay = true;
+        state.error = null;
+      })
+      .addCase(fetchPublicFloorDisplay.fulfilled, (state, action) => {
+        state.loadingFloorDisplay = false;
+        state.floorDisplay = action.payload;
+      })
+      .addCase(fetchPublicFloorDisplay.rejected, (state, action) => {
+        state.loadingFloorDisplay = false;
+        state.error = action.payload ?? "Could not load Floor display.";
       });
   },
 });

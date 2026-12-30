@@ -143,6 +143,20 @@ Per `backend/AGENTS.md`:
 | `createdAt` | `timestamp` | Default `now()` |
 | `updatedAt` | `timestamp` | Default `now()` |
 
+### 2.6c `floor_assignments`
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` (PK) | Default `gen_random_uuid()` |
+| `floor` | `varchar(100)` | Free-text floor name or number (e.g., `'1st Floor'`) |
+| `roomNo` | `varchar(100)` | Optional room number (e.g., `'Room 201'`, default `''`) |
+| `specialist` | `varchar(255)` | Specialist or department name (required) |
+| `doctorId` | `uuid` (FK -> `doctors.id`, nullable, `onDelete: 'set null'`) | Optional link to a doctor record |
+| `doctorName` | `varchar(255)` | Doctor display name (required) |
+| `active` | `boolean` | Default `true` |
+| `sortOrder` | `integer` | Default `0` |
+| `createdAt` | `timestamp` | Default `now()` |
+| `updatedAt` | `timestamp` | Default `now()` |
+
 ### 2.7 `patients`
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -297,6 +311,18 @@ Per `backend/AGENTS.md`:
 - `DELETE /api/admin/ads/bottom-texts/:id`
   - Deletes a bottom Ads Screen Text item. Broadcasts `ads:updated` via WebSocket.
 
+### 5.3b Admin Floor Management (`/admin/kiosk` — Floor Management Tab)
+- `GET /api/admin/floors`
+  - Lists all floor assignments ordered by `sortOrder ASC, createdAt DESC`, with optional `floor` and `active` query filters (`perm-6`).
+- `POST /api/admin/floors`
+  - Creates a floor assignment (`floor`, `specialist`, `doctorName`, optional `doctorId`, `active`, `sortOrder`). Broadcasts `floors:updated` via WebSocket.
+- `PATCH /api/admin/floors/:id`
+  - Updates an existing floor assignment (`floor`, `specialist`, `doctorId`, `doctorName`, `active`, `sortOrder`). Broadcasts `floors:updated` via WebSocket.
+- `PATCH /api/admin/floors/:id/status`
+  - Toggles or sets `active` status of a floor assignment. Broadcasts `floors:updated` via WebSocket.
+- `DELETE /api/admin/floors/:id`
+  - Deletes a floor assignment. Broadcasts `floors:updated` via WebSocket.
+
 ### 5.4 Public Display Endpoints (`/`, `/reception-token`, `/doctor-token`)
 - `GET /api/display/kiosk`
   - **Always returns `200`** (never `404` when turned off).
@@ -319,6 +345,9 @@ Per `backend/AGENTS.md`:
 - `GET /api/display/tv/doctor`
   - **Always returns `200`** (never `404` when turned off).
   - Returns `{ displayEnabled, offlineMessage, config, rows, ads, bottomTexts }` where `displayEnabled = tvDisplayEnabled && doctorTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Vital Signs` and `Consultation` tokens (`tokenNumber`, `room`, `doctor`, `status`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'doctor'`.
+- `GET /api/display/floor/:floorSlug`
+  - **Always returns `200`** (never `404` when turned off).
+  - Returns `{ displayEnabled, offlineMessage, floor, rows, ads, bottomTexts }` where `rows` includes only `active = true` `floor_assignments` matching `floorSlug` (e.g., `1st-floor` -> `1st Floor`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'doctor'`.
 
 ---
 

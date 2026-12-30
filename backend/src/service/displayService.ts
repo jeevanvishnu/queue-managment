@@ -2,6 +2,7 @@ import { getUaeOperationalDate } from "../config/uaeTime.js";
 import { broadcastEvent } from "../config/websocket.js";
 import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Ad, AdBottomText } from "../models/adModel.js";
+import type { FloorAssignment } from "../models/floorModel.js";
 import type { Token, VisitType } from "../models/tokenModel.js";
 import {
   findActiveAdsForTargets,
@@ -14,6 +15,7 @@ import {
   findPublicReceptionTvRows,
 } from "../repositories/displayRepository.js";
 import { getOrCreateDisplaySettings } from "../repositories/displaySettingsRepository.js";
+import { findActiveFloorsBySlug } from "../repositories/floorRepository.js";
 import {
   createPatient,
   findPatientByNameAndPhone,
@@ -73,6 +75,22 @@ export interface PublicDoctorTvDisplayDto {
   bottomTexts: AdBottomText[];
 }
 
+export interface PublicFloorDisplayDto {
+  displayEnabled: boolean;
+  offlineMessage: string;
+  floor: string;
+  rows: FloorAssignment[];
+  ads: Ad[];
+  bottomTexts: AdBottomText[];
+}
+
+function formatFloorSlugLabel(floorSlug: string): string {
+  return decodeURIComponent(floorSlug)
+    .replace(/[-_]+/g, " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+    .trim();
+}
+
 /**
  * Returns public Reception TV waiting-room display state, queue rows, and active ads.
  */
@@ -124,6 +142,37 @@ export async function getPublicDoctorTvDisplay(): Promise<PublicDoctorTvDisplayD
     offlineMessage: settings.tvOfflineMessage,
     rows,
     ads: doctorAds,
+    bottomTexts,
+  };
+}
+
+/**
+ * Returns public floor directory display state for a single floor slug.
+ */
+export async function getPublicFloorDisplay(
+  floorSlug: string,
+): Promise<PublicFloorDisplayDto> {
+  const settings = await getOrCreateDisplaySettings();
+  const displayEnabled = settings.tvDisplayEnabled;
+
+  const [rows, floorAds, bottomTexts] = await Promise.all([
+    displayEnabled ? findActiveFloorsBySlug(floorSlug) : Promise.resolve([]),
+    displayEnabled
+      ? findActiveAdsForTargets(["all", "doctor"])
+      : Promise.resolve([]),
+    displayEnabled
+      ? findActiveBottomTextsForTargets(["all", "doctor"])
+      : Promise.resolve([]),
+  ]);
+
+  const canonicalFloor = rows[0]?.floor ?? formatFloorSlugLabel(floorSlug);
+
+  return {
+    displayEnabled,
+    offlineMessage: settings.tvOfflineMessage,
+    floor: canonicalFloor,
+    rows,
+    ads: floorAds,
     bottomTexts,
   };
 }

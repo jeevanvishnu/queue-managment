@@ -4,6 +4,7 @@ import { AppError } from "../middlewares/errorMiddleware.js";
 import {
   createPublicKioskToken,
   getPublicDoctorTvDisplay,
+  getPublicFloorDisplay,
   getPublicKioskDisplay,
   getPublicReceptionTvDisplay,
 } from "../service/displayService.js";
@@ -90,6 +91,10 @@ export async function getReceptionTvDisplay(
   }
 }
 
+const floorSlugParamSchema = z.object({
+  floorSlug: z.string().trim().min(1, "Floor slug is required").max(120),
+});
+
 /**
  * Returns public Doctor TV waiting-room display status, queue rows, and active ads.
  */
@@ -100,6 +105,30 @@ export async function getDoctorTvDisplay(
 ): Promise<void> {
   try {
     const payload = await getPublicDoctorTvDisplay();
+    res.status(200).json({
+      success: true,
+      data: payload,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Returns public floor directory display status, active doctors for that floor, and active ads.
+ */
+export async function getFloorDisplay(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedParams = floorSlugParamSchema.safeParse(req.params);
+    if (!parsedParams.success) {
+      throw new AppError(400, "Validation failed", parsedParams.error.issues);
+    }
+
+    const payload = await getPublicFloorDisplay(parsedParams.data.floorSlug);
     res.status(200).json({
       success: true,
       data: payload,

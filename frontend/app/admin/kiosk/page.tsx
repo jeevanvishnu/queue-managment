@@ -6,6 +6,7 @@ import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { AdminShell } from "@/components/AdminShell";
 import { KioskPreviewCard } from "@/components/kiosk/KioskPreviewCard";
 import { TvPreviewCard } from "@/components/kiosk/TvPreviewCard";
+import { FloorManagementSection } from "@/components/kiosk/FloorManagementSection";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
@@ -33,7 +34,7 @@ import type {
   UpdateTvConfigPayload,
 } from "@/lib/types";
 
-type ActiveTab = "kiosk" | "tv" | "ads";
+type ActiveTab = "kiosk" | "tv" | "ads" | "floor";
 
 const AD_DISPLAY_LABELS: Record<AdDisplayTarget, string> = {
   all: "All Displays",
@@ -569,6 +570,7 @@ export default function KioskManagementPage() {
           { id: "kiosk" as const, label: "Self-Service Kiosk" },
           { id: "tv" as const, label: "TV Waiting-Room Display" },
           { id: "ads" as const, label: "Ads Management" },
+          { id: "floor" as const, label: "Floor Management" },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -732,6 +734,8 @@ export default function KioskManagementPage() {
             <TvPreviewCard />
           </div>
         </div>
+      ) : activeTab === "floor" ? (
+        <FloorManagementSection />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Add/Edit Ad & Playlist */}

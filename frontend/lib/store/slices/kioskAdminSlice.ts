@@ -16,8 +16,11 @@ import type {
   AdminTvSettings,
   CreateAdBottomTextPayload,
   CreateAdPayload,
+  CreateFloorPayload,
+  FloorAssignmentItem,
   UpdateAdBottomTextPayload,
   UpdateAdPayload,
+  UpdateFloorPayload,
   UpdateKioskConfigPayload,
   UpdateTvConfigPayload,
   UploadedAdMedia,
@@ -33,17 +36,21 @@ export interface KioskAdminState {
   tvConfig: AdminTvSettings | null;
   ads: AdItem[];
   bottomTexts: AdBottomTextItem[];
+  floors: FloorAssignmentItem[];
   loadingKiosk: boolean;
   loadingTv: boolean;
   loadingAds: boolean;
   loadingBottomTexts: boolean;
+  loadingFloors: boolean;
   savingKiosk: boolean;
   savingTv: boolean;
   uploadingMedia: boolean;
   savingAd: boolean;
   savingBottomText: boolean;
+  savingFloor: boolean;
   mutatingAdIds: string[];
   mutatingBottomTextIds: string[];
+  mutatingFloorIds: string[];
   error: string | null;
 }
 
@@ -52,17 +59,21 @@ const initialState: KioskAdminState = {
   tvConfig: null,
   ads: [],
   bottomTexts: [],
+  floors: [],
   loadingKiosk: false,
   loadingTv: false,
   loadingAds: false,
   loadingBottomTexts: false,
+  loadingFloors: false,
   savingKiosk: false,
   savingTv: false,
   uploadingMedia: false,
   savingAd: false,
   savingBottomText: false,
+  savingFloor: false,
   mutatingAdIds: [],
   mutatingBottomTextIds: [],
+  mutatingFloorIds: [],
   error: null,
 };
 
@@ -376,6 +387,121 @@ export const deleteAdminBottomText = createAsyncThunk<
   }
 });
 
+/**
+ * Lists all floor assignments from GET /api/admin/floors.
+ */
+export const fetchAdminFloors = createAsyncThunk<
+  FloorAssignmentItem[],
+  void,
+  { rejectValue: string }
+>("kioskAdmin/fetchFloors", async (_, { rejectWithValue }) => {
+  try {
+    return await apiGet<FloorAssignmentItem[]>("/api/admin/floors");
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not load floor assignments. Please try again.",
+      ),
+    );
+  }
+});
+
+/**
+ * Creates a new floor assignment via POST /api/admin/floors.
+ */
+export const createAdminFloor = createAsyncThunk<
+  FloorAssignmentItem,
+  CreateFloorPayload,
+  { rejectValue: string }
+>("kioskAdmin/createFloor", async (payload, { rejectWithValue }) => {
+  try {
+    return await apiPost<FloorAssignmentItem, CreateFloorPayload>(
+      "/api/admin/floors",
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not create floor assignment. Please try again.",
+      ),
+    );
+  }
+});
+
+/**
+ * Updates an existing floor assignment via PATCH /api/admin/floors/:id.
+ */
+export const updateAdminFloor = createAsyncThunk<
+  FloorAssignmentItem,
+  { id: string; payload: UpdateFloorPayload },
+  { rejectValue: string }
+>("kioskAdmin/updateFloor", async ({ id, payload }, { rejectWithValue }) => {
+  try {
+    return await apiPatch<FloorAssignmentItem, UpdateFloorPayload>(
+      `/api/admin/floors/${id}`,
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not update floor assignment. Please try again.",
+      ),
+    );
+  }
+});
+
+/**
+ * Toggles or sets a floor assignment's active status via PATCH /api/admin/floors/:id/status.
+ */
+export const toggleAdminFloorStatus = createAsyncThunk<
+  FloorAssignmentItem,
+  { id: string; active?: boolean },
+  { rejectValue: string }
+>(
+  "kioskAdmin/toggleFloorStatus",
+  async ({ id, active }, { rejectWithValue }) => {
+    try {
+      return await apiPatch<FloorAssignmentItem, { active?: boolean }>(
+        `/api/admin/floors/${id}/status`,
+        active !== undefined ? { active } : {},
+      );
+    } catch (error) {
+      return rejectWithValue(
+        formatUserFriendlyError(
+          error,
+          "Could not update floor status. Please try again.",
+        ),
+      );
+    }
+  },
+);
+
+/**
+ * Deletes a floor assignment via DELETE /api/admin/floors/:id.
+ */
+export const deleteAdminFloor = createAsyncThunk<
+  string,
+  string,
+  { rejectValue: string }
+>("kioskAdmin/deleteFloor", async (id, { rejectWithValue }) => {
+  try {
+    await apiDelete<{ message: string; floor: FloorAssignmentItem }>(
+      `/api/admin/floors/${id}`,
+    );
+    return id;
+  } catch (error) {
+    return rejectWithValue(
+      formatUserFriendlyError(
+        error,
+        "Could not delete floor assignment. Please try again.",
+      ),
+    );
+  }
+});
+
 const kioskAdminSlice = createSlice({
   name: "kioskAdmin",
   initialState,
@@ -581,6 +707,91 @@ const kioskAdminSlice = createSlice({
           (id) => id !== action.meta.arg,
         );
         state.error = action.payload ?? "Could not delete bottom screen text.";
+      })
+      .addCase(fetchAdminFloors.pending, (state) => {
+        state.loadingFloors = true;
+        state.error = null;
+      })
+      .addCase(fetchAdminFloors.fulfilled, (state, action) => {
+        state.loadingFloors = false;
+        state.floors = sortAds(action.payload);
+      })
+      .addCase(fetchAdminFloors.rejected, (state, action) => {
+        state.loadingFloors = false;
+        state.error = action.payload ?? "Could not load floor assignments.";
+      })
+      .addCase(createAdminFloor.pending, (state) => {
+        state.savingFloor = true;
+        state.error = null;
+      })
+      .addCase(createAdminFloor.fulfilled, (state, action) => {
+        state.savingFloor = false;
+        state.floors = sortAds([action.payload, ...state.floors]);
+      })
+      .addCase(createAdminFloor.rejected, (state, action) => {
+        state.savingFloor = false;
+        state.error = action.payload ?? "Could not create floor assignment.";
+      })
+      .addCase(updateAdminFloor.pending, (state, action) => {
+        state.savingFloor = true;
+        state.mutatingFloorIds.push(action.meta.arg.id);
+        state.error = null;
+      })
+      .addCase(updateAdminFloor.fulfilled, (state, action) => {
+        state.savingFloor = false;
+        state.mutatingFloorIds = state.mutatingFloorIds.filter(
+          (id) => id !== action.meta.arg.id,
+        );
+        state.floors = sortAds(
+          state.floors.map((item) =>
+            item.id === action.payload.id ? action.payload : item,
+          ),
+        );
+      })
+      .addCase(updateAdminFloor.rejected, (state, action) => {
+        state.savingFloor = false;
+        state.mutatingFloorIds = state.mutatingFloorIds.filter(
+          (id) => id !== action.meta.arg.id,
+        );
+        state.error = action.payload ?? "Could not update floor assignment.";
+      })
+      .addCase(toggleAdminFloorStatus.pending, (state, action) => {
+        state.mutatingFloorIds.push(action.meta.arg.id);
+        state.error = null;
+      })
+      .addCase(toggleAdminFloorStatus.fulfilled, (state, action) => {
+        state.mutatingFloorIds = state.mutatingFloorIds.filter(
+          (id) => id !== action.meta.arg.id,
+        );
+        state.floors = sortAds(
+          state.floors.map((item) =>
+            item.id === action.payload.id ? action.payload : item,
+          ),
+        );
+      })
+      .addCase(toggleAdminFloorStatus.rejected, (state, action) => {
+        state.mutatingFloorIds = state.mutatingFloorIds.filter(
+          (id) => id !== action.meta.arg.id,
+        );
+        state.error = action.payload ?? "Could not update floor status.";
+      })
+      .addCase(deleteAdminFloor.pending, (state, action) => {
+        state.mutatingFloorIds.push(action.meta.arg);
+        state.error = null;
+      })
+      .addCase(deleteAdminFloor.fulfilled, (state, action) => {
+        state.mutatingFloorIds = state.mutatingFloorIds.filter(
+          (id) => id !== action.payload,
+        );
+        state.floors = state.floors.filter(
+          (item) => item.id !== action.payload,
+        );
+      })
+      .addCase(deleteAdminFloor.rejected, (state, action) => {
+        state.mutatingFloorIds = state.mutatingFloorIds.filter(
+          (id) => id !== action.meta.arg,
+        );
+        state.error = action.payload ?? "Could not delete floor assignment.";
       });
   },
 });

@@ -241,6 +241,15 @@ export interface PublicDoctorTvDisplayPayload {
   bottomTexts: AdBottomTextItem[];
 }
 
+export interface PublicFloorDisplayPayload {
+  displayEnabled: boolean;
+  offlineMessage: string;
+  floor: string;
+  rows: FloorAssignmentItem[];
+  ads: AdItem[];
+  bottomTexts: AdBottomTextItem[];
+}
+
 export interface PatientRecord {
   id: string;
   patientName: string;
@@ -260,4 +269,37 @@ export interface UpdatePatientPayload {
   patientName?: string;
   phone?: string;
   visitCount?: number;
+}
+
+export interface FloorAssignmentItem {
+  id: string;
+  floor: string;
+  roomNo: string;
+  specialist: string;
+  doctorId: string | null;
+  doctorName: string;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateFloorPayload {
+  floor: string;
+  roomNo?: string;
+  specialist: string;
+  doctorId?: string | null;
+  doctorName: string;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+export interface UpdateFloorPayload {
+  floor?: string;
+  roomNo?: string;
+  specialist?: string;
+  doctorId?: string | null;
+  doctorName?: string;
+  active?: boolean;
+  sortOrder?: number;
 }

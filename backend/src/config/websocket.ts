@@ -67,6 +67,11 @@ export interface UserStationUpdatedEventPayload {
   assignedStation: string;
 }
 
+export interface FloorsUpdatedEventPayload {
+  action: "created" | "updated" | "status_changed" | "deleted";
+  floorId: string;
+}
+
 export interface WebSocketEventPayloads {
   "token:created": TokenEventPayload;
   "token:stage_changed": TokenEventPayload;
@@ -83,6 +88,7 @@ export interface WebSocketEventPayloads {
   "ads:updated": AdsUpdatedEventPayload;
   "patients:updated": PatientsUpdatedEventPayload;
   "user:station_updated": UserStationUpdatedEventPayload;
+  "floors:updated": FloorsUpdatedEventPayload;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;

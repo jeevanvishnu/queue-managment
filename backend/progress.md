@@ -32,6 +32,8 @@
 28. User `firstName`/`lastName`, Doctor Creation Removal & `qualification` Removal (replaced `users.name` with `firstName`/`lastName`, removed `POST /api/doctors`, and removed `doctors.qualification` across DB, API, Swagger, and `spec.md`)
 29. Doctor Own-Status Update Permission (`perm-7` in `seed.js` with `doctorEnabled: true`, `PATCH /api/doctors/:id` updated to `requireAnyPermission("perm-5", "perm-7")` with own-profile & status-only enforcement for `perm-7`, Swagger & `spec.md` updated)
 30. Report & Revisit Token APIs (`POST /api/tokens/report` creating a token directly in `Consultation` for the selected doctor's dashboard, and `POST /api/tokens/revisit` creating a token in `Vital Signs` for Vitals to assign a doctor via `PATCH /api/tokens/:id/transfer`, with `perm-2` RBAC, Zod validation, WebSocket `token:created` broadcasts, Swagger docs, and `spec.md` updated)
+31. Admin Floor Management (`floor_assignments` schema pushed via Drizzle, `GET/POST/PATCH/DELETE /api/admin/floors*` with `perm-6` RBAC, Zod validation, Swagger docs, and `floors:updated` WebSocket broadcasts)
+32. Public Per-Floor Display (`GET /api/display/floor/:floorSlug` returning only active doctors/rooms for that floor slug plus `ads` and `bottomTexts`, Swagger docs & `spec.md` updated)
 
 ## In progress
 
@@ -71,5 +73,6 @@
 - Centralized `FRONTEND_URL`, `BACKEND_URL`, and `PORT` loading in `src/config/envConfig.ts` (`getFrontendUrl`, `getBackendUrl`, `getPort`), replaced hardcoded `localhost` URLs/fallbacks in `src/app.ts`, `src/config/swagger.ts`, and `src/config/websocket.ts`, and added `FRONTEND_URL` and `BACKEND_URL` to `.env.development` and `.env.example`.
 - Added `perm-7` ("Update Own Doctor Availability Status", `doctorEnabled: true`) to `src/config/seed.js` and updated `PATCH /api/doctors/:id` (`doctorRoutes.ts`, `doctorController.ts`, `doctorService.ts`) to allow `perm-7` callers to update only `status` on their own linked doctor profile (`linkedUserId === actor.id`), keeping full profile and cross-doctor edits restricted to `perm-5` / `Admin`.
 - Added `POST /api/tokens/report` (`RP01`...) and `POST /api/tokens/revisit` (`RV01`...) in `tokenRoutes.ts`, `tokenController.ts`, and `tokenService.ts` (`perm-2`), reserved `RP` and `RV` in `doctorService.ts`, and preserved all existing token workflows; `report` assigns directly to the selected doctor's `Consultation` queue (rejecting `On Break` / `Offline` doctors), while `revisit` enters `Vital Signs` first so Vitals can assign a doctor via `PATCH /api/tokens/:id/transfer`.
+- Added `floor_assignments` (`src/models/floorModel.ts`) with optional `doctorId` FK to `doctors.id`, `floorRepository.ts`, `floorService.ts`, `floorController.ts`, and `adminFloorRoutes.ts` (`perm-6`) mounted at `/api/admin/floors`, broadcasting `floors:updated` over WebSocket.
 
 ## Known problems
