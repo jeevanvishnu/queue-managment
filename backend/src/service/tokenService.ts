@@ -65,6 +65,7 @@ export interface CreateReceptionTokenInput {
   slotDate?: string | null;
   slotTime?: string | null;
   patientId?: string | null;
+  doctorId?: string | null;
 }
 
 export interface UpdateTokenStageInput {
@@ -221,7 +222,7 @@ async function createReceptionStageToken(
       stage: "Reception",
       status: "Waiting",
       assignedTo: "Reception Desk 1",
-      doctorId: null,
+      doctorId: input.doctorId ?? null,
       patientId: input.patientId ?? null,
       slotDate: input.slotDate ?? null,
       slotTime: input.slotTime ?? null,

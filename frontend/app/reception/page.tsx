@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { StaffShell } from "@/components/StaffShell";
+import { ReceptionAppointmentsPanel } from "@/components/reception/ReceptionAppointmentsPanel";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
@@ -58,6 +59,7 @@ export default function ReceptionPage() {
   const [sourceFilter, setSourceFilter] = useState<"All" | "Kiosk" | "Reception">(
     "All",
   );
+  const [activeTab, setActiveTab] = useState<"queue" | "appointments">("queue");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const seenAppointmentIdsRef = useRef<Set<string> | null>(null);
 
@@ -436,6 +438,37 @@ export default function ReceptionPage() {
           {notice}
         </div>
       )}
+
+      {/* Console Mode Switcher: Queue vs Appointments */}
+      <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white mb-4 print:hidden">
+        <button
+          type="button"
+          onClick={() => setActiveTab("queue")}
+          className={`px-4 py-2 rounded-lg text-[13px] font-medium tactile-press ${
+            activeTab === "queue"
+              ? "bg-[#141418] text-white"
+              : "text-[#52525B] hover:text-[#141418]"
+          }`}
+        >
+          Reception Queue
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("appointments")}
+          className={`px-4 py-2 rounded-lg text-[13px] font-medium tactile-press ${
+            activeTab === "appointments"
+              ? "bg-[#0D9488] text-white"
+              : "text-[#52525B] hover:text-[#141418]"
+          }`}
+        >
+          Appointments
+        </button>
+      </div>
+
+      {activeTab === "appointments" ? (
+        <ReceptionAppointmentsPanel doctors={doctors} />
+      ) : (
+        <>
 
       {/* 3-Up KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4 print:hidden">
@@ -1116,6 +1149,8 @@ export default function ReceptionPage() {
         </form>
         )}
       </ModalDialog>
+        </>
+      )}
     </StaffShell>
   );
 }

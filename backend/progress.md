@@ -35,6 +35,7 @@
 31. Admin Floor Management (`floor_assignments` schema pushed via Drizzle, `GET/POST/PATCH/DELETE /api/admin/floors*` with `perm-6` RBAC, Zod validation, Swagger docs, and `floors:updated` WebSocket broadcasts)
 32. Public Per-Floor Display (`GET /api/display/floor/:floorSlug` returning only active doctors/rooms for that floor slug plus `ads` and `bottomTexts`, Swagger docs & `spec.md` updated)
 33. Per-Floor Ads & Bottom Screen Text Targeting (`adDisplayTargetEnum` extended with `'floor'`, nullable `targetFloor` on `ads` and `ad_bottom_texts`, Drizzle push, `findActiveAdsForFloor` / `findActiveBottomTextsForFloor` in `adRepository.ts`, `getPublicFloorDisplay` updated, Swagger & `spec.md` updated)
+34. Doctor Appointment Scheduling, Receptionist Booking & Kiosk Appointment Verification (`doctors.appointmentEnabled` & `doctors.slotDurationMinutes`, `appointments` schema pushed via Drizzle, `slotService.ts`, `appointmentRepository.ts`, `appointmentService.ts`, `/api/appointments*` with `perm-2` RBAC, `GET /api/display/kiosk/appointments/doctors`, `POST /api/display/kiosk/appointments/verify` issuing `KS...` Reception tokens, `appointments:updated` WebSocket broadcasts, Swagger & `spec.md` updated)
 
 ## In progress
 
@@ -76,5 +77,6 @@
 - Added `POST /api/tokens/report` (`RP01`...) and `POST /api/tokens/revisit` (`RV01`...) in `tokenRoutes.ts`, `tokenController.ts`, and `tokenService.ts` (`perm-2`), reserved `RP` and `RV` in `doctorService.ts`, and preserved all existing token workflows; `report` assigns directly to the selected doctor's `Consultation` queue (rejecting `On Break` / `Offline` doctors), while `revisit` enters `Vital Signs` first so Vitals can assign a doctor via `PATCH /api/tokens/:id/transfer`.
 - Added `floor_assignments` (`src/models/floorModel.ts`) with optional `doctorId` FK to `doctors.id`, `floorRepository.ts`, `floorService.ts`, `floorController.ts`, and `adminFloorRoutes.ts` (`perm-6`) mounted at `/api/admin/floors`, broadcasting `floors:updated` over WebSocket.
 - Extended `adDisplayTargetEnum` with `'floor'` and added nullable `targetFloor` to `ads` and `ad_bottom_texts` (`null` = All Floors, or a specific floor name) so `/api/display/floor/:floorSlug` serves `'all'` + `'floor'` items matching All Floors or that floor's slug.
+- Added `appointmentEnabled` (`boolean`, default `false`) and `slotDurationMinutes` (`integer`, default `30`) to `doctors` (editable by `perm-5` / Admin), plus `appointments` table (`Booked | Checked-In | Cancelled`) with `slotService.ts` generating daily slots from `shiftHours` + `slotDurationMinutes`, `/api/appointments*` (`perm-2`) for Receptionist booking/cancellation, and public kiosk endpoints (`GET /api/display/kiosk/appointments/doctors`, `POST /api/display/kiosk/appointments/verify`) that verify `+971` mobile against today's `Booked` slot and generate a `KS...` Reception token.
 
 ## Known problems

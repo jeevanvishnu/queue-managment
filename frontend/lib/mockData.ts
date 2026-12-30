@@ -17,6 +17,8 @@ export const INITIAL_DOCTORS: DoctorProfile[] = [
     avgConsultMinutes: 15,
     shiftHours: "08:30 – 16:30",
     status: "In Consultation",
+    appointmentEnabled: false,
+    slotDurationMinutes: 30,
     linkedUserId: "usr-4",
   },
   {
@@ -28,6 +30,8 @@ export const INITIAL_DOCTORS: DoctorProfile[] = [
     avgConsultMinutes: 20,
     shiftHours: "09:00 – 17:00",
     status: "Available",
+    appointmentEnabled: false,
+    slotDurationMinutes: 30,
     linkedUserId: "usr-5",
   },
   {
@@ -39,6 +43,8 @@ export const INITIAL_DOCTORS: DoctorProfile[] = [
     avgConsultMinutes: 12,
     shiftHours: "09:00 – 17:00",
     status: "In Consultation",
+    appointmentEnabled: false,
+    slotDurationMinutes: 30,
   },
   {
     id: "doc-4",
@@ -49,6 +55,8 @@ export const INITIAL_DOCTORS: DoctorProfile[] = [
     avgConsultMinutes: 15,
     shiftHours: "10:00 – 18:00",
     status: "On Break",
+    appointmentEnabled: false,
+    slotDurationMinutes: 30,
   },
 ];
 

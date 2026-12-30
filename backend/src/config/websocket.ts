@@ -72,6 +72,13 @@ export interface FloorsUpdatedEventPayload {
   floorId: string;
 }
 
+export interface AppointmentsUpdatedEventPayload {
+  action: "created" | "checked_in" | "cancelled";
+  appointmentId: string;
+  doctorId: string;
+  slotDate: string;
+}
+
 export interface WebSocketEventPayloads {
   "token:created": TokenEventPayload;
   "token:stage_changed": TokenEventPayload;
@@ -88,6 +95,7 @@ export interface WebSocketEventPayloads {
   "ads:updated": AdsUpdatedEventPayload;
   "patients:updated": PatientsUpdatedEventPayload;
   "user:station_updated": UserStationUpdatedEventPayload;
+  "appointments:updated": AppointmentsUpdatedEventPayload;
   "floors:updated": FloorsUpdatedEventPayload;
 }
 

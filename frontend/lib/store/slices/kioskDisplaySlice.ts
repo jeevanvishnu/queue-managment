@@ -2,23 +2,29 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { ApiError, apiGet, apiPost } from "@/lib/apiClient";
 import type {
   IssuePublicKioskTokenPayload,
+  KioskAppointmentDoctorsPayload,
   PublicKioskDisplayPayload,
   PublicKioskTokenResponse,
   TokenItem,
+  VerifyKioskAppointmentPayload,
 } from "@/lib/types";
 
 export interface KioskDisplayState {
   data: PublicKioskDisplayPayload | null;
+  appointmentDoctors: KioskAppointmentDoctorsPayload | null;
   issuedToken: TokenItem | null;
   loading: boolean;
+  appointmentLoading: boolean;
   issuing: boolean;
   error: string | null;
 }
 
 const initialState: KioskDisplayState = {
   data: null,
+  appointmentDoctors: null,
   issuedToken: null,
   loading: false,
+  appointmentLoading: false,
   issuing: false,
   error: null,
 };
@@ -74,6 +80,52 @@ export const issuePublicKioskToken = createAsyncThunk<
   }
 });
 
+/**
+ * Fetches appointment-enabled doctors and today's slot grids for the public kiosk.
+ */
+export const fetchKioskAppointmentDoctors = createAsyncThunk<
+  KioskAppointmentDoctorsPayload,
+  void,
+  { rejectValue: string }
+>("kioskDisplay/fetchAppointmentDoctors", async (_, { rejectWithValue }) => {
+  try {
+    return await apiGet<KioskAppointmentDoctorsPayload>(
+      "/api/display/kiosk/appointments/doctors",
+      { cache: "no-store" },
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatPublicKioskError(
+        error,
+        "Could not load appointment doctors. Please try again.",
+      ),
+    );
+  }
+});
+
+/**
+ * Verifies a booked appointment at the public kiosk and generates a Reception token.
+ */
+export const verifyKioskAppointment = createAsyncThunk<
+  PublicKioskTokenResponse,
+  VerifyKioskAppointmentPayload,
+  { rejectValue: string }
+>("kioskDisplay/verifyAppointment", async (payload, { rejectWithValue }) => {
+  try {
+    return await apiPost<PublicKioskTokenResponse, VerifyKioskAppointmentPayload>(
+      "/api/display/kiosk/appointments/verify",
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      formatPublicKioskError(
+        error,
+        "Could not verify appointment. Please check your details and try again.",
+      ),
+    );
+  }
+});
+
 const kioskDisplaySlice = createSlice({
   name: "kioskDisplay",
   initialState,
@@ -108,6 +160,28 @@ const kioskDisplaySlice = createSlice({
       .addCase(issuePublicKioskToken.rejected, (state, action) => {
         state.issuing = false;
         state.error = action.payload ?? "Could not issue token.";
+      })
+      .addCase(fetchKioskAppointmentDoctors.pending, (state) => {
+        state.appointmentLoading = true;
+      })
+      .addCase(fetchKioskAppointmentDoctors.fulfilled, (state, action) => {
+        state.appointmentLoading = false;
+        state.appointmentDoctors = action.payload;
+      })
+      .addCase(fetchKioskAppointmentDoctors.rejected, (state) => {
+        state.appointmentLoading = false;
+      })
+      .addCase(verifyKioskAppointment.pending, (state) => {
+        state.issuing = true;
+        state.error = null;
+      })
+      .addCase(verifyKioskAppointment.fulfilled, (state, action) => {
+        state.issuing = false;
+        state.issuedToken = action.payload.token;
+      })
+      .addCase(verifyKioskAppointment.rejected, (state, action) => {
+        state.issuing = false;
+        state.error = action.payload ?? "Could not verify appointment.";
       });
   },
 });

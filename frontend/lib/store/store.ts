@@ -1,4 +1,5 @@
 import { configureStore, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { appointmentReducer } from "./slices/appointmentSlice";
 import { authReducer } from "./slices/authSlice";
 import { dashboardReducer } from "./slices/dashboardSlice";
 import { doctorConsoleReducer } from "./slices/doctorConsoleSlice";
@@ -41,6 +42,7 @@ export function makeStore() {
   return configureStore({
     reducer: {
       app: appSlice.reducer,
+      appointments: appointmentReducer,
       auth: authReducer,
       dashboard: dashboardReducer,
       doctorConsole: doctorConsoleReducer,

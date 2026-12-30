@@ -2,8 +2,10 @@ import { Router } from "express";
 import {
   getDoctorTvDisplay,
   getFloorDisplay,
+  getKioskAppointmentDoctors,
   getKioskDisplay,
   getReceptionTvDisplay,
+  postKioskAppointmentVerify,
   postKioskToken,
 } from "../controllers/displayController.js";
 
@@ -52,6 +54,57 @@ router.get("/kiosk", getKioskDisplay);
  *         description: Kiosk display is currently disabled
  */
 router.post("/kiosk/tokens", postKioskToken);
+
+/**
+ * @openapi
+ * /api/display/kiosk/appointments/doctors:
+ *   get:
+ *     summary: Get appointment-enabled doctors and today's slot grid (Booked vs Available) for the public kiosk
+ *     tags: [Public Display]
+ *     responses:
+ *       200:
+ *         description: List of appointment-enabled doctors and today's slots
+ *       403:
+ *         description: Kiosk display is currently disabled
+ */
+router.get("/kiosk/appointments/doctors", getKioskAppointmentDoctors);
+
+/**
+ * @openapi
+ * /api/display/kiosk/appointments/verify:
+ *   post:
+ *     summary: Verify a booked appointment at the public kiosk and generate a Reception token
+ *     tags: [Public Display]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [doctorId, slotTime, mobile]
+ *             properties:
+ *               doctorId:
+ *                 type: string
+ *                 format: uuid
+ *               slotTime:
+ *                 type: string
+ *                 example: "10:30"
+ *               mobile:
+ *                 type: string
+ *                 example: "+971501234567"
+ *     responses:
+ *       201:
+ *         description: Verified appointment and issued Reception token
+ *       400:
+ *         description: Invalid mobile number or outside UAE working hours
+ *       403:
+ *         description: Kiosk display is currently disabled
+ *       404:
+ *         description: Appointment or doctor not found
+ *       409:
+ *         description: Appointment already checked in
+ */
+router.post("/kiosk/appointments/verify", postKioskAppointmentVerify);
 
 /**
  * @openapi

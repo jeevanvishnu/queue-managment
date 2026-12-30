@@ -48,6 +48,8 @@ export interface DoctorProfile {
   avgConsultMinutes: number;
   shiftHours: string;
   status: DoctorAvailability;
+  appointmentEnabled: boolean;
+  slotDurationMinutes: number;
   linkedUserId?: string;
   queueLoad?: number;
 }
@@ -308,4 +310,65 @@ export interface UpdateFloorPayload {
   doctorName?: string;
   active?: boolean;
   sortOrder?: number;
+}
+
+export type AppointmentStatus = "Booked" | "Checked-In" | "Cancelled";
+
+export interface DoctorSlotItem {
+  slotTime: string;
+  isBooked: boolean;
+  status: "Available" | "Booked" | "Checked-In";
+}
+
+export interface DoctorSlotsResponse {
+  doctorId: string;
+  slotDate: string;
+  slots: DoctorSlotItem[];
+}
+
+export interface AppointmentItem {
+  id: string;
+  doctorId: string;
+  patientId: string | null;
+  patientName: string;
+  phone: string;
+  slotDate: string;
+  slotTime: string;
+  status: AppointmentStatus;
+  tokenId: string | null;
+  doctorName: string;
+  doctorSpecialty: string;
+  doctorRoom: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateAppointmentPayload {
+  doctorId: string;
+  patientName: string;
+  mobile: string;
+  slotDate: string;
+  slotTime: string;
+}
+
+export interface KioskAppointmentDoctor {
+  id: string;
+  name: string;
+  specialty: string;
+  room: string;
+  shiftHours: string;
+  slotDurationMinutes: number;
+  status: string;
+  slots: DoctorSlotItem[];
+}
+
+export interface KioskAppointmentDoctorsPayload {
+  slotDate: string;
+  doctors: KioskAppointmentDoctor[];
+}
+
+export interface VerifyKioskAppointmentPayload {
+  doctorId: string;
+  slotTime: string;
+  mobile: string;
 }

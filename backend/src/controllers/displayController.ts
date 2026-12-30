@@ -5,8 +5,10 @@ import {
   createPublicKioskToken,
   getPublicDoctorTvDisplay,
   getPublicFloorDisplay,
+  getPublicKioskAppointmentDoctors,
   getPublicKioskDisplay,
   getPublicReceptionTvDisplay,
+  verifyPublicKioskAppointment,
 } from "../service/displayService.js";
 import { isValidUaeMobile } from "../service/patientService.js";
 
@@ -23,6 +25,66 @@ const createPublicKioskTokenBodySchema = z.object({
     ),
   visitType: z.enum(["Walk-in", "Appointment"]).optional(),
 });
+
+const verifyKioskAppointmentBodySchema = z.object({
+  doctorId: z.string().uuid("Valid doctor UUID is required"),
+  slotTime: z
+    .string()
+    .trim()
+    .regex(/^\d{2}:\d{2}$/, "Valid slot time (HH:mm) is required"),
+  mobile: z
+    .string()
+    .trim()
+    .min(1, "Mobile number is required")
+    .max(64)
+    .refine(
+      isValidUaeMobile,
+      "Please enter a valid UAE mobile number starting with +971.",
+    ),
+});
+
+/**
+ * Returns today's appointment-enabled doctors and their slot grids for the public kiosk.
+ */
+export async function getKioskAppointmentDoctors(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const payload = await getPublicKioskAppointmentDoctors();
+    res.status(200).json({
+      success: true,
+      data: payload,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Verifies a booked appointment at the public kiosk and issues a Reception token.
+ */
+export async function postKioskAppointmentVerify(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedBody = verifyKioskAppointmentBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const result = await verifyPublicKioskAppointment(parsedBody.data);
+    res.status(201).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
 
 /**
  * Returns public Self-Service Kiosk display settings, offline message, and active ads.

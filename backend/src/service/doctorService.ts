@@ -58,6 +58,8 @@ export interface UpdateDoctorInput {
   room?: string;
   shiftHours?: string;
   status?: DoctorStatus;
+  appointmentEnabled?: boolean;
+  slotDurationMinutes?: number;
 }
 
 export interface DoctorUpdateActor {
@@ -224,7 +226,9 @@ export async function updateDoctorProfile(
       input.lastName !== undefined ||
       input.specialty !== undefined ||
       input.room !== undefined ||
-      input.shiftHours !== undefined;
+      input.shiftHours !== undefined ||
+      input.appointmentEnabled !== undefined ||
+      input.slotDurationMinutes !== undefined;
 
     if (hasRestrictedFields) {
       throw new AppError(
@@ -260,6 +264,12 @@ export async function updateDoctorProfile(
       ? { shiftHours: input.shiftHours.trim() }
       : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
+    ...(input.appointmentEnabled !== undefined
+      ? { appointmentEnabled: input.appointmentEnabled }
+      : {}),
+    ...(input.slotDurationMinutes !== undefined
+      ? { slotDurationMinutes: input.slotDurationMinutes }
+      : {}),
   });
 
   if (!updated) {

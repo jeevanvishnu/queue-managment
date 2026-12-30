@@ -50,6 +50,7 @@ export interface WebSocketEventPayloads {
   "patients:updated": Record<string, unknown>;
   "user:station_updated": UserStationUpdatedEventPayload;
   "floors:updated": Record<string, unknown>;
+  "appointments:updated": Record<string, unknown>;
 }
 
 export type WebSocketEventName = keyof WebSocketEventPayloads;

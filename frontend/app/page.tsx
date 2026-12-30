@@ -8,10 +8,12 @@ import { PublicAdCarousel } from "@/components/display/PublicAdCarousel";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
   clearIssuedKioskToken,
+  fetchKioskAppointmentDoctors,
   fetchPublicKioskDisplay,
   issuePublicKioskToken,
+  verifyKioskAppointment,
 } from "@/lib/store/slices/kioskDisplaySlice";
-import type { VisitType } from "@/lib/types";
+import type { KioskAppointmentDoctor, VisitType } from "@/lib/types";
 import { createClinicWsClient } from "@/lib/wsClient";
 
 const UAE_MOBILE_REGEX = /^\+9715\d{8}$/;
@@ -22,13 +24,21 @@ function normalizeUaeMobile(value: string): string {
 
 export default function PublicKioskPage() {
   const dispatch = useAppDispatch();
-  const { data, issuedToken, loading, issuing } = useAppSelector(
-    (state) => state.kioskDisplay,
-  );
+  const {
+    data,
+    appointmentDoctors,
+    issuedToken,
+    loading,
+    appointmentLoading,
+    issuing,
+  } = useAppSelector((state) => state.kioskDisplay);
 
   const [selectedVisitType, setSelectedVisitType] = useState<VisitType>("Walk-in");
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
+  const [selectedSlotTime, setSelectedSlotTime] = useState<string | null>(null);
+  const [appointmentMobile, setAppointmentMobile] = useState("");
 
   useEffect(() => {
     void dispatch(fetchPublicKioskDisplay())
@@ -44,6 +54,8 @@ export default function PublicKioskPage() {
           message.event === "ads:updated"
         ) {
           void dispatch(fetchPublicKioskDisplay());
+        } else if (message.event === "appointments:updated") {
+          void dispatch(fetchKioskAppointmentDoctors());
         }
       },
     });
@@ -52,6 +64,16 @@ export default function PublicKioskPage() {
       wsClient.disconnect();
     };
   }, [dispatch]);
+
+  useEffect(() => {
+    if (selectedVisitType === "Appointment") {
+      void dispatch(fetchKioskAppointmentDoctors())
+        .unwrap()
+        .catch((message: string) => {
+          toast.error(message);
+        });
+    }
+  }, [dispatch, selectedVisitType]);
 
   const displayEnabled = data ? data.displayEnabled : true;
 
@@ -92,8 +114,47 @@ export default function PublicKioskPage() {
   function handleReset() {
     setName("");
     setMobile("");
+    setSelectedDoctorId(null);
+    setSelectedSlotTime(null);
+    setAppointmentMobile("");
     dispatch(clearIssuedKioskToken());
   }
+
+  async function handleVerifyAppointment(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selectedDoctorId || !selectedSlotTime) {
+      toast.error("Please select your doctor and booked appointment slot.");
+      return;
+    }
+
+    const normalizedMobile = normalizeUaeMobile(`+971${appointmentMobile}`);
+    if (!UAE_MOBILE_REGEX.test(normalizedMobile)) {
+      toast.error(
+        "Please enter a valid 9-digit UAE mobile number starting with 5.",
+      );
+      return;
+    }
+
+    const promise = dispatch(
+      verifyKioskAppointment({
+        doctorId: selectedDoctorId,
+        slotTime: selectedSlotTime,
+        mobile: normalizedMobile,
+      }),
+    ).unwrap();
+
+    toast.promise(promise, {
+      loading: "Verifying appointment...",
+      success: (result) =>
+        `Appointment verified — Token ${result.token.tokenNumber} issued`,
+      error: (err: string) => err,
+    });
+
+    await promise.catch(() => undefined);
+  }
+
+  const selectedDoctor: KioskAppointmentDoctor | null =
+    appointmentDoctors?.doctors.find((doc) => doc.id === selectedDoctorId) ?? null;
 
   if (data && !displayEnabled) {
     return (
@@ -165,13 +226,15 @@ export default function PublicKioskPage() {
               <HeartbeatLoader color="#ec4899" />
             </div>
           ) : !issuedToken ? (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4">
               <div className="text-center mb-1">
                 <h1 className="text-[18px] font-medium leading-[1.3] tracking-[-0.015em] text-[#141418]">
                   Get Your Queue Token
                 </h1>
                 <p className="text-[13px] text-[#71717A] mt-1">
-                  Select visit type and enter your details
+                  {activeVisitType === "Walk-in"
+                    ? "Select visit type and enter your details"
+                    : "Select your doctor and booked slot to verify"}
                 </p>
               </div>
 
@@ -179,7 +242,11 @@ export default function PublicKioskPage() {
                 <button
                   type="button"
                   disabled={issuing}
-                  onClick={() => setSelectedVisitType("Walk-in")}
+                  onClick={() => {
+                    setSelectedVisitType("Walk-in");
+                    setSelectedDoctorId(null);
+                    setSelectedSlotTime(null);
+                  }}
                   className={`py-2.5 px-3 rounded-lg text-[13px] font-medium tactile-press disabled:opacity-40 ${
                     activeVisitType === "Walk-in"
                       ? "bg-[#DB2C66] text-white"
@@ -202,64 +269,245 @@ export default function PublicKioskPage() {
                 </button>
               </div>
 
-              <div>
-                <label
-                  htmlFor="patient-name"
-                  className="block text-[12px] font-medium text-[#52525B] mb-1.5"
-                >
-                  Name
-                </label>
-                <input
-                  id="patient-name"
-                  type="text"
-                  required
-                  disabled={issuing || !activeVisitType}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your full name"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] placeholder:text-[#71717A] focus:outline-none focus:border-[#DB2C66]"
-                />
-              </div>
+              {activeVisitType === "Walk-in" ? (
+                <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                  <div>
+                    <label
+                      htmlFor="patient-name"
+                      className="block text-[12px] font-medium text-[#52525B] mb-1.5"
+                    >
+                      Name
+                    </label>
+                    <input
+                      id="patient-name"
+                      type="text"
+                      required
+                      disabled={issuing || !activeVisitType}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Enter your full name"
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] placeholder:text-[#71717A] focus:outline-none focus:border-[#DB2C66]"
+                    />
+                  </div>
 
-              <div>
-                <label
-                  htmlFor="patient-mobile"
-                  className="block text-[12px] font-medium text-[#52525B] mb-1.5"
-                >
-                  Mobile No
-                </label>
-                <div className="flex items-center w-full rounded-lg border border-[#E4E4E7] focus-within:border-[#DB2C66] overflow-hidden bg-white">
-                  <span className="px-3 py-2.5 bg-[#F7F7F8] border-r border-[#E4E4E7] text-[14px] font-medium text-[#52525B] select-none tabular-nums">
-                    +971
-                  </span>
-                  <input
-                    id="patient-mobile"
-                    type="tel"
-                    inputMode="numeric"
-                    required
+                  <div>
+                    <label
+                      htmlFor="patient-mobile"
+                      className="block text-[12px] font-medium text-[#52525B] mb-1.5"
+                    >
+                      Mobile No
+                    </label>
+                    <div className="flex items-center w-full rounded-lg border border-[#E4E4E7] focus-within:border-[#DB2C66] overflow-hidden bg-white">
+                      <span className="px-3 py-2.5 bg-[#F7F7F8] border-r border-[#E4E4E7] text-[14px] font-medium text-[#52525B] select-none tabular-nums">
+                        +971
+                      </span>
+                      <input
+                        id="patient-mobile"
+                        type="tel"
+                        inputMode="numeric"
+                        required
+                        disabled={issuing || !activeVisitType}
+                        value={mobile}
+                        onChange={(e) => {
+                          const digits = e.target.value
+                            .replace(/^\+?971/, "")
+                            .replace(/\D/g, "")
+                            .slice(0, 9);
+                          setMobile(digits);
+                        }}
+                        placeholder="Enter a mobile number"
+                        className="w-full px-3.5 py-2.5 text-[14px] text-[#141418] placeholder:text-[#71717A] tabular-nums focus:outline-none bg-transparent"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
                     disabled={issuing || !activeVisitType}
-                    value={mobile}
-                    onChange={(e) => {
-                      const digits = e.target.value
-                        .replace(/^\+?971/, "")
-                        .replace(/\D/g, "")
-                        .slice(0, 9);
-                      setMobile(digits);
-                    }}
-                    placeholder="Enter a mobile number"
-                    className="w-full px-3.5 py-2.5 text-[14px] text-[#141418] placeholder:text-[#71717A] tabular-nums focus:outline-none bg-transparent"
-                  />
+                    className="mt-1 w-full py-2.5 px-4 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[14px] font-medium tactile-press"
+                  >
+                    {issuing ? "Issuing Token..." : "Get Token"}
+                  </button>
+                </form>
+              ) : appointmentLoading && !appointmentDoctors ? (
+                <div className="py-8 flex justify-center">
+                  <HeartbeatLoader color="#0D9488" />
                 </div>
-              </div>
+              ) : !selectedDoctor ? (
+                <div className="flex flex-col gap-2.5">
+                  <div className="text-[12px] font-medium text-[#52525B]">
+                    Select Appointment Doctor
+                  </div>
+                  {!appointmentDoctors || appointmentDoctors.doctors.length === 0 ? (
+                    <div className="px-3.5 py-4 rounded-xl bg-[#F7F7F8] text-center text-[13px] text-[#71717A]">
+                      No doctors are currently accepting appointments today.
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2 max-h-64 overflow-y-auto pr-1">
+                      {appointmentDoctors.doctors.map((doc) => {
+                        const bookedCount = doc.slots.filter(
+                          (s) => s.status === "Booked",
+                        ).length;
+                        return (
+                          <button
+                            key={doc.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedDoctorId(doc.id);
+                              setSelectedSlotTime(null);
+                              setAppointmentMobile("");
+                            }}
+                            className="w-full text-left px-3.5 py-3 rounded-xl border border-[#E4E4E7] hover:border-[#0D9488] bg-white transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[14px] font-medium text-[#141418]">
+                                {doc.name}
+                              </span>
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#0F766E]">
+                                {bookedCount} booked
+                              </span>
+                            </div>
+                            <div className="text-[12px] text-[#71717A] mt-0.5">
+                              {doc.specialty} • {doc.room} • {doc.shiftHours}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ) : !selectedSlotTime ? (
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[14px] font-medium text-[#141418]">
+                        {selectedDoctor.name}
+                      </div>
+                      <div className="text-[11px] text-[#71717A]">
+                        {selectedDoctor.specialty} • {selectedDoctor.shiftHours}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDoctorId(null);
+                        setSelectedSlotTime(null);
+                      }}
+                      className="text-[12px] font-medium text-[#0D9488] hover:underline"
+                    >
+                      Change Doctor
+                    </button>
+                  </div>
 
-              <button
-                type="submit"
-                disabled={issuing || !activeVisitType}
-                className="mt-1 w-full py-2.5 px-4 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-50 text-white text-[14px] font-medium tactile-press"
-              >
-                {issuing ? "Issuing Token..." : "Get Token"}
-              </button>
-            </form>
+                  <div className="flex items-center gap-3 text-[11px] text-[#71717A]">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-[#0D9488] inline-block" />
+                      Booked (Tap to verify)
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-[#F4F4F5] border border-[#E4E4E7] inline-block" />
+                      Available
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+                    {selectedDoctor.slots.map((slot) => {
+                      const isBookedWaiting = slot.status === "Booked";
+                      const isCheckedIn = slot.status === "Checked-In";
+                      return (
+                        <button
+                          key={slot.slotTime}
+                          type="button"
+                          disabled={!isBookedWaiting}
+                          onClick={() => setSelectedSlotTime(slot.slotTime)}
+                          className={`py-2 px-2 rounded-lg text-[12px] font-medium tabular-nums border transition-colors ${
+                            isBookedWaiting
+                              ? "bg-[#F0FDFA] text-[#0F766E] border-[#0D9488] hover:bg-[#0D9488] hover:text-white"
+                              : isCheckedIn
+                                ? "bg-[#F4F4F5] text-[#71717A] border-[#E4E4E7] cursor-not-allowed"
+                                : "bg-[#F7F7F8] text-[#A1A1AA] border-[#E4E4E7] cursor-not-allowed"
+                          }`}
+                        >
+                          <div>{slot.slotTime}</div>
+                          <div className="text-[10px] font-normal">
+                            {isBookedWaiting
+                              ? "Booked"
+                              : isCheckedIn
+                                ? "Checked In"
+                                : "Available"}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleVerifyAppointment}
+                  className="flex flex-col gap-4"
+                >
+                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#F0FDFA] border border-[#99F6E4]">
+                    <div>
+                      <div className="text-[13px] font-medium text-[#0F766E]">
+                        {selectedDoctor.name}
+                      </div>
+                      <div className="text-[12px] text-[#0F766E]/80 tabular-nums">
+                        Slot: {selectedSlotTime} • {selectedDoctor.room}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedSlotTime(null);
+                        setAppointmentMobile("");
+                      }}
+                      className="text-[12px] font-medium text-[#0F766E] hover:underline"
+                    >
+                      Change
+                    </button>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="appointment-mobile"
+                      className="block text-[12px] font-medium text-[#52525B] mb-1.5"
+                    >
+                      Enter Booked Mobile No
+                    </label>
+                    <div className="flex items-center w-full rounded-lg border border-[#E4E4E7] focus-within:border-[#0D9488] overflow-hidden bg-white">
+                      <span className="px-3 py-2.5 bg-[#F7F7F8] border-r border-[#E4E4E7] text-[14px] font-medium text-[#52525B] select-none tabular-nums">
+                        +971
+                      </span>
+                      <input
+                        id="appointment-mobile"
+                        type="tel"
+                        inputMode="numeric"
+                        required
+                        disabled={issuing}
+                        value={appointmentMobile}
+                        onChange={(e) => {
+                          const digits = e.target.value
+                            .replace(/^\+?971/, "")
+                            .replace(/\D/g, "")
+                            .slice(0, 9);
+                          setAppointmentMobile(digits);
+                        }}
+                        placeholder="Enter booked mobile number"
+                        className="w-full px-3.5 py-2.5 text-[14px] text-[#141418] placeholder:text-[#71717A] tabular-nums focus:outline-none bg-transparent"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={issuing}
+                    className="w-full py-2.5 px-4 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] disabled:opacity-50 text-white text-[14px] font-medium tactile-press"
+                  >
+                    {issuing ? "Verifying..." : "Verify & Generate Token"}
+                  </button>
+                </form>
+              )}
+            </div>
           ) : (
             <div className="flex flex-col font-mono text-[#141418]">
               <div className="flex items-baseline justify-between text-[13px]">

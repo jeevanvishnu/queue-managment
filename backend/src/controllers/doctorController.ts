@@ -40,6 +40,14 @@ const updateDoctorBodySchema = z
       .min(1, "Shift hours cannot be empty")
       .optional(),
     status: doctorStatusSchema.optional(),
+    appointmentEnabled: z.boolean().optional(),
+    slotDurationMinutes: z
+      .number()
+      .int()
+      .refine((v) => [15, 20, 30, 60].includes(v), {
+        message: "Slot duration must be 15, 20, 30, or 60 minutes",
+      })
+      .optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided to update",

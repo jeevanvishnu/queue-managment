@@ -36,6 +36,8 @@ export interface UpdateDoctorPayload {
   room?: string;
   shiftHours?: string;
   status?: DoctorAvailability;
+  appointmentEnabled?: boolean;
+  slotDurationMinutes?: number;
 }
 
 export interface DoctorsState {

@@ -23,7 +23,16 @@ import {
   findPatientByNameAndPhone,
   incrementPatientVisit,
 } from "../repositories/patientRepository.js";
+import {
+  findActiveAppointmentForSlot,
+  findActiveAppointmentsForDate,
+  findAppointmentEnabledDoctors,
+  updateAppointmentStatusById,
+} from "../repositories/appointmentRepository.js";
+import { findDoctorById } from "../repositories/doctorRepository.js";
+import { formatDoctorFullName } from "./doctorService.js";
 import { isValidUaeMobile, normalizePhone } from "./patientService.js";
+import { buildDoctorSlotGrid, type DoctorSlotDto } from "./slotService.js";
 import { createNewKioskToken } from "./tokenService.js";
 
 export interface PublicKioskDisplayDto {
@@ -232,6 +241,158 @@ export async function createPublicKioskToken(
     comments: normalizedMobile,
     visitType,
     patientId: patient.id,
+  });
+
+  return { token };
+}
+
+export interface KioskAppointmentDoctorDto {
+  id: string;
+  name: string;
+  specialty: string;
+  room: string;
+  shiftHours: string;
+  slotDurationMinutes: number;
+  status: string;
+  slots: DoctorSlotDto[];
+}
+
+export interface VerifyKioskAppointmentInput {
+  doctorId: string;
+  slotTime: string;
+  mobile: string;
+}
+
+/**
+ * Returns today's appointment-enabled active doctors and their slot grid (Booked vs Available, no PII) for the Kiosk.
+ */
+export async function getPublicKioskAppointmentDoctors(): Promise<{
+  slotDate: string;
+  doctors: KioskAppointmentDoctorDto[];
+}> {
+  await assertKioskEnabled();
+
+  const today = getUaeOperationalDate();
+  const [doctors, activeAppointments] = await Promise.all([
+    findAppointmentEnabledDoctors(),
+    findActiveAppointmentsForDate(today),
+  ]);
+
+  const appointmentsByDoctor = new Map<string, typeof activeAppointments>();
+  for (const appt of activeAppointments) {
+    const list = appointmentsByDoctor.get(appt.doctorId) ?? [];
+    list.push(appt);
+    appointmentsByDoctor.set(appt.doctorId, list);
+  }
+
+  return {
+    slotDate: today,
+    doctors: doctors.map((doctor) => ({
+      id: doctor.id,
+      name: formatDoctorFullName(doctor),
+      specialty: doctor.specialty,
+      room: doctor.room,
+      shiftHours: doctor.shiftHours,
+      slotDurationMinutes: doctor.slotDurationMinutes,
+      status: doctor.status,
+      slots: buildDoctorSlotGrid(
+        doctor.shiftHours,
+        doctor.slotDurationMinutes,
+        appointmentsByDoctor.get(doctor.id) ?? [],
+      ),
+    })),
+  };
+}
+
+/**
+ * Verifies a patient's booked appointment for today at the Kiosk and generates a Reception token (`KS01`, ...).
+ */
+export async function verifyPublicKioskAppointment(
+  input: VerifyKioskAppointmentInput,
+): Promise<PublicKioskTokenResponse> {
+  await assertKioskEnabled();
+
+  if (!isValidUaeMobile(input.mobile)) {
+    throw new AppError(
+      400,
+      "Please enter a valid UAE mobile number starting with +971.",
+    );
+  }
+
+  const doctor = await findDoctorById(input.doctorId);
+  if (!doctor || !doctor.appointmentEnabled) {
+    throw new AppError(
+      404,
+      "Selected doctor is not available for appointments.",
+    );
+  }
+
+  const today = getUaeOperationalDate();
+  const normalizedMobile = normalizePhone(input.mobile);
+  const appointment = await findActiveAppointmentForSlot(
+    input.doctorId,
+    today,
+    input.slotTime,
+  );
+
+  if (!appointment) {
+    throw new AppError(
+      404,
+      "No booked appointment found for the selected doctor and time slot.",
+    );
+  }
+
+  if (appointment.status === "Checked-In") {
+    throw new AppError(
+      409,
+      "This appointment is already checked in. Please check with Reception.",
+    );
+  }
+
+  if (normalizePhone(appointment.phone) !== normalizedMobile) {
+    throw new AppError(
+      400,
+      "Mobile number does not match the booked appointment for this slot.",
+    );
+  }
+
+  let patientId = appointment.patientId;
+  if (patientId) {
+    await incrementPatientVisit(patientId);
+    broadcastEvent("patients:updated", {
+      action: "visit_incremented",
+      patientId,
+    });
+  } else {
+    const patient = await createPatient({
+      patientName: appointment.patientName,
+      phone: normalizedMobile,
+      visitCount: 1,
+    });
+    patientId = patient.id;
+    broadcastEvent("patients:updated", {
+      action: "registered",
+      patientId,
+    });
+  }
+
+  const token = await createNewKioskToken({
+    patientName: appointment.patientName,
+    comments: `${normalizedMobile} • ${formatDoctorFullName(doctor)} (${appointment.slotTime})`,
+    visitType: "Appointment",
+    slotDate: appointment.slotDate,
+    slotTime: appointment.slotTime,
+    patientId,
+    doctorId: doctor.id,
+  });
+
+  await updateAppointmentStatusById(appointment.id, "Checked-In", token.id);
+
+  broadcastEvent("appointments:updated", {
+    action: "checked_in",
+    appointmentId: appointment.id,
+    doctorId: doctor.id,
+    slotDate: appointment.slotDate,
   });
 
   return { token };

@@ -33,6 +33,12 @@ export function DoctorModal({
   const [room, setRoom] = useState(editingDoctor?.room ?? "Room 205");
   const [shiftHours, setShiftHours] = useState(editingDoctor?.shiftHours ?? "09:00 – 17:00");
   const [status, setStatus] = useState<DoctorAvailability>(editingDoctor?.status ?? "Available");
+  const [appointmentEnabled, setAppointmentEnabled] = useState<boolean>(
+    editingDoctor?.appointmentEnabled ?? false,
+  );
+  const [slotDurationMinutes, setSlotDurationMinutes] = useState<number>(
+    editingDoctor?.slotDurationMinutes ?? 30,
+  );
   const [error, setError] = useState<string | null>(null);
 
   function handleSubmit(event: React.FormEvent) {
@@ -49,6 +55,8 @@ export function DoctorModal({
       avgConsultMinutes: editingDoctor?.avgConsultMinutes ?? 15,
       shiftHours: shiftHours.trim() || "09:00 – 17:00",
       status,
+      appointmentEnabled,
+      slotDurationMinutes,
     });
     onClose();
   }
@@ -146,6 +154,41 @@ export function DoctorModal({
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <label className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] cursor-pointer">
+            <div>
+              <div className="text-[13px] font-medium text-[#141418]">
+                Appointment Enabled
+              </div>
+              <div className="text-[11px] text-[#71717A]">
+                Show doctor in Kiosk & Reception Appointments
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={appointmentEnabled}
+              onChange={(e) => setAppointmentEnabled(e.target.checked)}
+              className="w-4 h-4 accent-[#DB2C66]"
+            />
+          </label>
+          <div>
+            <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+              Slot Duration
+            </label>
+            <select
+              value={slotDurationMinutes}
+              onChange={(e) => setSlotDurationMinutes(Number(e.target.value))}
+              className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+            >
+              {[15, 20, 30, 60].map((mins) => (
+                <option key={mins} value={mins}>
+                  {mins} minutes
                 </option>
               ))}
             </select>

@@ -83,6 +83,8 @@ export default function DoctorsPage() {
           room: payload.room,
           shiftHours: payload.shiftHours,
           status: payload.status,
+          appointmentEnabled: payload.appointmentEnabled,
+          slotDurationMinutes: payload.slotDurationMinutes,
         }),
       ).unwrap();
       dispatch(

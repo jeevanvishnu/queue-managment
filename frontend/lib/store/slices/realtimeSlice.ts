@@ -15,6 +15,7 @@ export interface RealtimeState {
   adsVersion: number;
   patientsVersion: number;
   floorsVersion: number;
+  appointmentsVersion: number;
 }
 
 const initialState: RealtimeState = {
@@ -28,6 +29,7 @@ const initialState: RealtimeState = {
   adsVersion: 0,
   patientsVersion: 0,
   floorsVersion: 0,
+  appointmentsVersion: 0,
 };
 
 const realtimeSlice = createSlice({
@@ -55,6 +57,8 @@ const realtimeSlice = createSlice({
         state.patientsVersion += 1;
       } else if (event === "floors:updated") {
         state.floorsVersion += 1;
+      } else if (event === "appointments:updated") {
+        state.appointmentsVersion += 1;
       }
     },
     resetRealtimeState() {

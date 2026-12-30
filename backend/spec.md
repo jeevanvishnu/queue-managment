@@ -59,6 +59,8 @@ Per `backend/AGENTS.md`:
 | `shiftHours` | `varchar` | e.g., `'08:30 – 16:30'` |
 | `tokenPrefix` | `varchar` (unique) | Auto-generated unique initials prefix (e.g., `'JV'`, `'JAV'`) |
 | `status` | `enum` | `'Available' | 'In Consultation' | 'On Break' | 'Offline'` |
+| `appointmentEnabled` | `boolean` | Default `false` (controls whether doctor appears in Appointment booking & kiosk) |
+| `slotDurationMinutes` | `integer` | Default `30` (`15 | 20 | 30 | 60`) |
 | `linkedUserId` | `uuid` (FK -> `users.id`, nullable) | Links doctor profile to a Doctor staff login |
 | `createdAt` | `timestamp` | Default `now()` |
 | `updatedAt` | `timestamp` | Default `now()` |
@@ -171,6 +173,21 @@ Per `backend/AGENTS.md`:
 | `updatedAt` | `timestamp` | Default `now()` |
 
 - **Uniqueness:** Unique index on `(lower(trim(patientName)), phone)` so a returning user entering the same name and mobile number is matched directly.
+
+### 2.8 `appointments`
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | `uuid` (PK) | Default `gen_random_uuid()` |
+| `doctorId` | `uuid` (FK -> `doctors.id`, `onDelete: 'cascade'`) | Target appointment-enabled doctor |
+| `patientId` | `uuid` (FK -> `patients.id`, nullable, `onDelete: 'set null'`) | Linked patient record |
+| `patientName` | `varchar(255)` | Required |
+| `phone` | `varchar(50)` | Normalized `+971` mobile number |
+| `slotDate` | `varchar(10)` | `YYYY-MM-DD` |
+| `slotTime` | `varchar(10)` | `HH:mm` (24-hour) |
+| `status` | `enum` | `'Booked' | 'Checked-In' | 'Cancelled'` (default `'Booked'`) |
+| `tokenId` | `uuid` (FK -> `tokens.id`, nullable, `onDelete: 'set null'`) | Linked Reception token generated on kiosk verification |
+| `createdAt` | `timestamp` | Default `now()` |
+| `updatedAt` | `timestamp` | Default `now()` |
 
 ---
 
