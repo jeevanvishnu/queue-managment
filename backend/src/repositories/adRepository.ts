@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { getDatabase } from "../config/db.js";
 import {
   type Ad,
@@ -9,9 +9,11 @@ import {
   adBottomTexts,
   ads,
 } from "../models/adModel.js";
+import { toFloorSlug } from "./floorRepository.js";
 
 export interface FindAdsFilters {
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string;
   active?: boolean;
 }
 
@@ -24,6 +26,10 @@ export async function findAds(filters: FindAdsFilters = {}): Promise<Ad[]> {
 
   if (filters.displayTarget !== undefined) {
     conditions.push(eq(ads.displayTarget, filters.displayTarget));
+  }
+
+  if (filters.targetFloor !== undefined && filters.targetFloor.trim().length > 0) {
+    conditions.push(eq(ads.targetFloor, filters.targetFloor.trim()));
   }
 
   if (filters.active !== undefined) {
@@ -52,6 +58,30 @@ export async function findActiveAdsForTargets(
     .from(ads)
     .where(and(eq(ads.active, true), inArray(ads.displayTarget, targets)))
     .orderBy(asc(ads.sortOrder), desc(ads.createdAt));
+}
+
+/**
+ * Lists active advertisements for a specific floor display (all displays + all floors + matching floor slug).
+ */
+export async function findActiveAdsForFloor(floorSlug: string): Promise<Ad[]> {
+  const db = getDatabase();
+  const normalizedSlug = toFloorSlug(floorSlug);
+  const rows = await db
+    .select()
+    .from(ads)
+    .where(
+      and(
+        eq(ads.active, true),
+        or(eq(ads.displayTarget, "all"), eq(ads.displayTarget, "floor")),
+      ),
+    )
+    .orderBy(asc(ads.sortOrder), desc(ads.createdAt));
+
+  return rows.filter((ad) => {
+    if (ad.displayTarget === "all") return true;
+    if (!ad.targetFloor) return true;
+    return toFloorSlug(ad.targetFloor) === normalizedSlug;
+  });
 }
 
 /**
@@ -114,6 +144,10 @@ export async function findBottomTexts(
     conditions.push(eq(adBottomTexts.displayTarget, filters.displayTarget));
   }
 
+  if (filters.targetFloor !== undefined && filters.targetFloor.trim().length > 0) {
+    conditions.push(eq(adBottomTexts.targetFloor, filters.targetFloor.trim()));
+  }
+
   if (filters.active !== undefined) {
     conditions.push(eq(adBottomTexts.active, filters.active));
   }
@@ -148,6 +182,41 @@ export async function findActiveBottomTextsForTargets(
       ),
     )
     .orderBy(asc(adBottomTexts.sortOrder), desc(adBottomTexts.createdAt));
+}
+
+/**
+ * Lists active bottom screen text items for a specific floor display (all displays + all floors + matching floor slug).
+ */
+export async function findActiveBottomTextsForFloor(
+  floorSlug: string,
+): Promise<AdBottomText[]> {
+  const db = getDatabase();
+  const normalizedSlug = toFloorSlug(floorSlug);
+  const rows = await db
+    .select()
+    .from(adBottomTexts)
+    .where(
+      and(
+        eq(adBottomTexts.active, true),
+        or(
+          eq(adBottomTexts.displayTarget, "all"),
+          and(
+            eq(adBottomTexts.displayTarget, "floor"),
+            or(
+              isNull(adBottomTexts.targetFloor),
+              eq(adBottomTexts.targetFloor, adBottomTexts.targetFloor),
+            ),
+          ),
+        ),
+      ),
+    )
+    .orderBy(asc(adBottomTexts.sortOrder), desc(adBottomTexts.createdAt));
+
+  return rows.filter((item) => {
+    if (item.displayTarget === "all") return true;
+    if (!item.targetFloor) return true;
+    return toFloorSlug(item.targetFloor) === normalizedSlug;
+  });
 }
 
 /**

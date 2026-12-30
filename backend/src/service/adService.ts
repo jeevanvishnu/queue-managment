@@ -34,6 +34,7 @@ export interface CreateAdInput {
   cloudinaryUrl: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -45,6 +46,7 @@ export interface UpdateAdInput {
   cloudinaryUrl?: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -52,6 +54,7 @@ export interface UpdateAdInput {
 export interface CreateBottomTextInput {
   text: string;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -59,8 +62,36 @@ export interface CreateBottomTextInput {
 export interface UpdateBottomTextInput {
   text?: string;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
+}
+
+function normalizeCreateTargetFloor(
+  displayTarget: AdDisplayTarget,
+  targetFloor?: string | null,
+): string | null {
+  if (displayTarget !== "floor") {
+    return null;
+  }
+  const trimmed = targetFloor?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : null;
+}
+
+function resolveUpdateTargetFloor(
+  nextDisplayTarget: AdDisplayTarget | undefined,
+  existingDisplayTarget: AdDisplayTarget,
+  targetFloor: string | null | undefined,
+): string | null | undefined {
+  const effectiveTarget = nextDisplayTarget ?? existingDisplayTarget;
+  if (effectiveTarget !== "floor") {
+    return null;
+  }
+  if (targetFloor === undefined) {
+    return undefined;
+  }
+  const trimmed = targetFloor?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
 function resolveMediaTypeFromMime(mimeType: string): AdMediaType {
@@ -107,13 +138,15 @@ export async function uploadAdMedia(
  * Creates a new advertisement and broadcasts an ads:updated WebSocket event.
  */
 export async function createAdRecord(input: CreateAdInput): Promise<Ad> {
+  const displayTarget = input.displayTarget ?? "all";
   const created = await createAd({
     title: input.title,
     mediaType: input.mediaType,
     cloudinaryPublicId: input.cloudinaryPublicId,
     cloudinaryUrl: input.cloudinaryUrl,
     durationSec: input.durationSec ?? 10,
-    displayTarget: input.displayTarget ?? "all",
+    displayTarget,
+    targetFloor: normalizeCreateTargetFloor(displayTarget, input.targetFloor),
     active: input.active ?? true,
     sortOrder: input.sortOrder ?? 0,
   });
@@ -134,7 +167,18 @@ export async function updateAdRecord(
     throw new AppError(404, "Advertisement not found");
   }
 
-  const updated = await updateAdById(id, input);
+  const nextTargetFloor = resolveUpdateTargetFloor(
+    input.displayTarget,
+    existing.displayTarget,
+    input.targetFloor,
+  );
+
+  const patch: UpdateAdInput = { ...input };
+  if (nextTargetFloor !== undefined) {
+    patch.targetFloor = nextTargetFloor;
+  }
+
+  const updated = await updateAdById(id, patch);
   if (!updated) {
     throw new AppError(404, "Advertisement not found");
   }
@@ -216,9 +260,11 @@ export async function getBottomTexts(
 export async function createBottomTextRecord(
   input: CreateBottomTextInput,
 ): Promise<AdBottomText> {
+  const displayTarget = input.displayTarget ?? "all";
   const created = await createBottomText({
     text: input.text,
-    displayTarget: input.displayTarget ?? "all",
+    displayTarget,
+    targetFloor: normalizeCreateTargetFloor(displayTarget, input.targetFloor),
     active: input.active ?? true,
     sortOrder: input.sortOrder ?? 0,
   });
@@ -242,7 +288,18 @@ export async function updateBottomTextRecord(
     throw new AppError(404, "Bottom screen text not found");
   }
 
-  const updated = await updateBottomTextById(id, input);
+  const nextTargetFloor = resolveUpdateTargetFloor(
+    input.displayTarget,
+    existing.displayTarget,
+    input.targetFloor,
+  );
+
+  const patch: UpdateBottomTextInput = { ...input };
+  if (nextTargetFloor !== undefined) {
+    patch.targetFloor = nextTargetFloor;
+  }
+
+  const updated = await updateBottomTextById(id, patch);
   if (!updated) {
     throw new AppError(404, "Bottom screen text not found");
   }

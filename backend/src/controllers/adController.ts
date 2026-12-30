@@ -18,8 +18,17 @@ const adIdParamSchema = z.object({
   id: z.string().uuid("Invalid advertisement ID"),
 });
 
+const adDisplayTargetSchema = z.enum([
+  "all",
+  "kiosk",
+  "reception",
+  "doctor",
+  "floor",
+]);
+
 const listAdsQuerySchema = z.object({
-  displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
+  displayTarget: adDisplayTargetSchema.optional(),
+  targetFloor: z.string().trim().min(1).max(100).optional(),
   active: z
     .enum(["true", "false"])
     .transform((value) => value === "true")
@@ -46,7 +55,8 @@ const createAdBodySchema = z.object({
     .url("cloudinaryUrl must be a valid URL")
     .max(1000),
   durationSec: z.number().int().min(3).max(120).optional(),
-  displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
+  displayTarget: adDisplayTargetSchema.optional(),
+  targetFloor: z.string().trim().max(100).nullable().optional(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).optional(),
 });
@@ -58,7 +68,8 @@ const updateAdBodySchema = z
     cloudinaryPublicId: z.string().trim().min(1).max(500).optional(),
     cloudinaryUrl: z.string().trim().url().max(1000).optional(),
     durationSec: z.number().int().min(3).max(120).optional(),
-    displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
+    displayTarget: adDisplayTargetSchema.optional(),
+    targetFloor: z.string().trim().max(100).nullable().optional(),
     active: z.boolean().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })
@@ -68,7 +79,8 @@ const updateAdBodySchema = z
 
 const createBottomTextBodySchema = z.object({
   text: z.string().trim().min(1, "Screen text is required").max(1000),
-  displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
+  displayTarget: adDisplayTargetSchema.optional(),
+  targetFloor: z.string().trim().max(100).nullable().optional(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).optional(),
 });
@@ -81,7 +93,8 @@ const updateBottomTextBodySchema = z
       .min(1, "Screen text cannot be empty")
       .max(1000)
       .optional(),
-    displayTarget: z.enum(["all", "kiosk", "reception", "doctor"]).optional(),
+    displayTarget: adDisplayTargetSchema.optional(),
+    targetFloor: z.string().trim().max(100).nullable().optional(),
     active: z.boolean().optional(),
     sortOrder: z.number().int().min(0).optional(),
   })

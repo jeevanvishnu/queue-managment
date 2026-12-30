@@ -99,7 +99,7 @@ export interface EffectivePermission {
 
 export type AdMediaType = "image" | "video";
 
-export type AdDisplayTarget = "all" | "kiosk" | "reception" | "doctor";
+export type AdDisplayTarget = "all" | "kiosk" | "reception" | "doctor" | "floor";
 
 export interface AdminKioskSettings {
   kioskDisplayEnabled: boolean;
@@ -135,6 +135,7 @@ export interface AdItem {
   cloudinaryUrl: string;
   durationSec: number;
   displayTarget: AdDisplayTarget;
+  targetFloor?: string | null;
   active: boolean;
   sortOrder: number;
   createdAt: string;
@@ -145,6 +146,7 @@ export interface AdBottomTextItem {
   id: string;
   text: string;
   displayTarget: AdDisplayTarget;
+  targetFloor?: string | null;
   active: boolean;
   sortOrder: number;
   createdAt: string;
@@ -164,6 +166,7 @@ export interface CreateAdPayload {
   cloudinaryUrl: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -175,6 +178,7 @@ export interface UpdateAdPayload {
   cloudinaryUrl?: string;
   durationSec?: number;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -182,6 +186,7 @@ export interface UpdateAdPayload {
 export interface CreateAdBottomTextPayload {
   text: string;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
 }
@@ -189,6 +194,7 @@ export interface CreateAdBottomTextPayload {
 export interface UpdateAdBottomTextPayload {
   text?: string;
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string | null;
   active?: boolean;
   sortOrder?: number;
 }

@@ -5,7 +5,9 @@ import type { Ad, AdBottomText } from "../models/adModel.js";
 import type { FloorAssignment } from "../models/floorModel.js";
 import type { Token, VisitType } from "../models/tokenModel.js";
 import {
+  findActiveAdsForFloor,
   findActiveAdsForTargets,
+  findActiveBottomTextsForFloor,
   findActiveBottomTextsForTargets,
 } from "../repositories/adRepository.js";
 import {
@@ -157,11 +159,9 @@ export async function getPublicFloorDisplay(
 
   const [rows, floorAds, bottomTexts] = await Promise.all([
     displayEnabled ? findActiveFloorsBySlug(floorSlug) : Promise.resolve([]),
+    displayEnabled ? findActiveAdsForFloor(floorSlug) : Promise.resolve([]),
     displayEnabled
-      ? findActiveAdsForTargets(["all", "doctor"])
-      : Promise.resolve([]),
-    displayEnabled
-      ? findActiveBottomTextsForTargets(["all", "doctor"])
+      ? findActiveBottomTextsForFloor(floorSlug)
       : Promise.resolve([]),
   ]);
 

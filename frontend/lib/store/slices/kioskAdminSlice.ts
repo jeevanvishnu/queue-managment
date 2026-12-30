@@ -28,6 +28,7 @@ import type {
 
 export interface FetchAdminAdsParams {
   displayTarget?: AdDisplayTarget;
+  targetFloor?: string;
   active?: boolean;
 }
 
@@ -182,6 +183,7 @@ export const fetchAdminAds = createAsyncThunk<
       params: params
         ? {
             displayTarget: params.displayTarget,
+            targetFloor: params.targetFloor,
             active: params.active,
           }
         : undefined,
@@ -306,6 +308,7 @@ export const fetchAdminBottomTexts = createAsyncThunk<
       params: params
         ? {
             displayTarget: params.displayTarget,
+            targetFloor: params.targetFloor,
             active: params.active,
           }
         : undefined,

@@ -16,6 +16,7 @@ import {
   deleteAdminBottomText,
   fetchAdminAds,
   fetchAdminBottomTexts,
+  fetchAdminFloors,
   fetchAdminKioskConfig,
   fetchAdminTvConfig,
   toggleAdminAdStatus,
@@ -41,7 +42,18 @@ const AD_DISPLAY_LABELS: Record<AdDisplayTarget, string> = {
   kiosk: "Kiosk",
   reception: "Reception",
   doctor: "Doctor",
+  floor: "Floor Display",
 };
+
+function formatDisplayTargetLabel(
+  displayTarget: AdDisplayTarget,
+  targetFloor?: string | null,
+): string {
+  if (displayTarget === "floor") {
+    return targetFloor ? `Floor: ${targetFloor}` : "Floor: All Floors";
+  }
+  return AD_DISPLAY_LABELS[displayTarget];
+}
 
 const DEFAULT_KIOSK_FORM: UpdateKioskConfigPayload & {
   kioskDisplayEnabled: boolean;
@@ -103,6 +115,7 @@ export default function KioskManagementPage() {
     tvConfig,
     ads,
     bottomTexts,
+    floors,
     loadingKiosk,
     loadingTv,
     loadingAds,
@@ -115,9 +128,8 @@ export default function KioskManagementPage() {
     mutatingAdIds,
     mutatingBottomTextIds,
   } = useAppSelector((state) => state.kioskAdmin);
-  const { kioskConfigVersion, tvConfigVersion, adsVersion } = useAppSelector(
-    (state) => state.realtime,
-  );
+  const { kioskConfigVersion, tvConfigVersion, adsVersion, floorsVersion } =
+    useAppSelector((state) => state.realtime);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("kiosk");
 
@@ -143,9 +155,7 @@ export default function KioskManagementPage() {
   );
 
   // Ads Management form & filter state
-  const [adFilterTarget, setAdFilterTarget] = useState<AdDisplayTarget | "all_filter">(
-    "all_filter",
-  );
+  const [adFilterTarget, setAdFilterTarget] = useState<string>("all_filter");
   const [editingAdId, setEditingAdId] = useState<string | null>(null);
   const [adTitle, setAdTitle] = useState("");
   const [adMediaType, setAdMediaType] = useState<AdMediaType>("image");
@@ -153,6 +163,7 @@ export default function KioskManagementPage() {
   const [adCloudinaryPublicId, setAdCloudinaryPublicId] = useState("");
   const [adDuration, setAdDuration] = useState(10);
   const [adDisplayTarget, setAdDisplayTarget] = useState<AdDisplayTarget>("all");
+  const [adTargetFloor, setAdTargetFloor] = useState<string>("");
   const [adSortOrder, setAdSortOrder] = useState(0);
   const [adActive, setAdActive] = useState(true);
   const [selectedAdId, setSelectedAdId] = useState<string>("");
@@ -161,6 +172,7 @@ export default function KioskManagementPage() {
   const [editingBottomTextId, setEditingBottomTextId] = useState<string | null>(null);
   const [bottomTextValue, setBottomTextValue] = useState("");
   const [bottomTextTarget, setBottomTextTarget] = useState<AdDisplayTarget>("all");
+  const [bottomTextFloor, setBottomTextFloor] = useState<string>("");
   const [bottomTextActive, setBottomTextActive] = useState(true);
 
   // Initial data load (GET errors only per AGENTS.md)
@@ -181,6 +193,11 @@ export default function KioskManagementPage() {
         toast.error(message);
       });
     void dispatch(fetchAdminBottomTexts())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+    void dispatch(fetchAdminFloors())
       .unwrap()
       .catch((message: string) => {
         toast.error(message);
@@ -220,6 +237,15 @@ export default function KioskManagementPage() {
       });
   }, [dispatch, adsVersion]);
 
+  useEffect(() => {
+    if (floorsVersion === 0) return;
+    void dispatch(fetchAdminFloors())
+      .unwrap()
+      .catch((message: string) => {
+        toast.error(message);
+      });
+  }, [dispatch, floorsVersion]);
+
   function updateKioskField<K extends keyof typeof DEFAULT_KIOSK_FORM>(
     key: K,
     value: (typeof DEFAULT_KIOSK_FORM)[K],
@@ -234,8 +260,34 @@ export default function KioskManagementPage() {
     setTvDraft((prev) => ({ ...prev, [key]: value }));
   }
 
+  const floorTargetOptions = useMemo(() => {
+    const unique = new Set<string>();
+    for (const entry of floors) {
+      if (entry.floor.trim()) {
+        unique.add(entry.floor.trim());
+      }
+    }
+    for (const ad of ads) {
+      if (ad.targetFloor?.trim()) {
+        unique.add(ad.targetFloor.trim());
+      }
+    }
+    for (const item of bottomTexts) {
+      if (item.targetFloor?.trim()) {
+        unique.add(item.targetFloor.trim());
+      }
+    }
+    return Array.from(unique);
+  }, [floors, ads, bottomTexts]);
+
   const filteredAds = useMemo(() => {
     if (adFilterTarget === "all_filter") return ads;
+    if (adFilterTarget.startsWith("floor:")) {
+      const floorName = adFilterTarget.slice("floor:".length);
+      return ads.filter(
+        (ad) => ad.displayTarget === "floor" && ad.targetFloor === floorName,
+      );
+    }
     return ads.filter((ad) => ad.displayTarget === adFilterTarget);
   }, [ads, adFilterTarget]);
 
@@ -250,6 +302,7 @@ export default function KioskManagementPage() {
     setAdCloudinaryPublicId("");
     setAdDuration(10);
     setAdDisplayTarget("all");
+    setAdTargetFloor("");
     setAdSortOrder(0);
     setAdActive(true);
   }
@@ -263,6 +316,7 @@ export default function KioskManagementPage() {
     setAdCloudinaryPublicId(ad.cloudinaryPublicId);
     setAdDuration(ad.durationSec);
     setAdDisplayTarget(ad.displayTarget);
+    setAdTargetFloor(ad.targetFloor ?? "");
     setAdSortOrder(ad.sortOrder);
     setAdActive(ad.active);
   }
@@ -341,6 +395,9 @@ export default function KioskManagementPage() {
     const normalizedDuration = Math.min(120, Math.max(3, Number(adDuration) || 10));
     const normalizedSortOrder = Math.max(0, Number(adSortOrder) || 0);
 
+    const resolvedTargetFloor =
+      adDisplayTarget === "floor" ? adTargetFloor.trim() || null : null;
+
     if (editingAdId) {
       const promise = dispatch(
         updateAdminAd({
@@ -352,6 +409,7 @@ export default function KioskManagementPage() {
             cloudinaryUrl: adCloudinaryUrl,
             durationSec: normalizedDuration,
             displayTarget: adDisplayTarget,
+            targetFloor: resolvedTargetFloor,
             active: adActive,
             sortOrder: normalizedSortOrder,
           },
@@ -382,6 +440,7 @@ export default function KioskManagementPage() {
         cloudinaryUrl: adCloudinaryUrl,
         durationSec: normalizedDuration,
         displayTarget: adDisplayTarget,
+        targetFloor: resolvedTargetFloor,
         active: adActive,
         sortOrder: normalizedSortOrder,
       }),
@@ -439,6 +498,7 @@ export default function KioskManagementPage() {
     setEditingBottomTextId(null);
     setBottomTextValue("");
     setBottomTextTarget("all");
+    setBottomTextFloor("");
     setBottomTextActive(true);
   }
 
@@ -446,6 +506,7 @@ export default function KioskManagementPage() {
     setEditingBottomTextId(item.id);
     setBottomTextValue(item.text);
     setBottomTextTarget(item.displayTarget);
+    setBottomTextFloor(item.targetFloor ?? "");
     setBottomTextActive(item.active);
   }
 
@@ -456,6 +517,9 @@ export default function KioskManagementPage() {
       return;
     }
 
+    const resolvedBottomTargetFloor =
+      bottomTextTarget === "floor" ? bottomTextFloor.trim() || null : null;
+
     if (editingBottomTextId) {
       const promise = dispatch(
         updateAdminBottomText({
@@ -463,6 +527,7 @@ export default function KioskManagementPage() {
           payload: {
             text: bottomTextValue.trim(),
             displayTarget: bottomTextTarget,
+            targetFloor: resolvedBottomTargetFloor,
             active: bottomTextActive,
           },
         }),
@@ -487,6 +552,7 @@ export default function KioskManagementPage() {
       createAdminBottomText({
         text: bottomTextValue.trim(),
         displayTarget: bottomTextTarget,
+        targetFloor: resolvedBottomTargetFloor,
         active: bottomTextActive,
       }),
     ).unwrap();
@@ -810,15 +876,20 @@ export default function KioskManagementPage() {
                     </label>
                     <select
                       value={adDisplayTarget}
-                      onChange={(e) =>
-                        setAdDisplayTarget(e.target.value as AdDisplayTarget)
-                      }
+                      onChange={(e) => {
+                        const next = e.target.value as AdDisplayTarget;
+                        setAdDisplayTarget(next);
+                        if (next !== "floor") {
+                          setAdTargetFloor("");
+                        }
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
                     >
                       <option value="all">All Displays</option>
                       <option value="kiosk">Kiosk</option>
                       <option value="reception">Reception</option>
                       <option value="doctor">Doctor</option>
+                      <option value="floor">Floor Display</option>
                     </select>
                   </div>
 
@@ -835,6 +906,26 @@ export default function KioskManagementPage() {
                     />
                   </div>
                 </div>
+
+                {adDisplayTarget === "floor" && (
+                  <div>
+                    <label className="block text-[12px] font-medium text-[#52525B] mb-1.5">
+                      Target Floor
+                    </label>
+                    <select
+                      value={adTargetFloor}
+                      onChange={(e) => setAdTargetFloor(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-[#E4E4E7] text-[14px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                    >
+                      <option value="">All Floors</option>
+                      {floorTargetOptions.map((floor) => (
+                        <option key={floor} value={floor}>
+                          {floor}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {adCloudinaryUrl && (
                   <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#F0FDFA] text-[#0F766E] text-[12px]">
@@ -906,9 +997,7 @@ export default function KioskManagementPage() {
 
                 <select
                   value={adFilterTarget}
-                  onChange={(e) =>
-                    setAdFilterTarget(e.target.value as AdDisplayTarget | "all_filter")
-                  }
+                  onChange={(e) => setAdFilterTarget(e.target.value)}
                   aria-label="Filter advertisements by display screen"
                   className="px-3 py-1.5 rounded-lg border border-[#E4E4E7] text-[12px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
                 >
@@ -917,6 +1006,12 @@ export default function KioskManagementPage() {
                   <option value="kiosk">Target: Kiosk</option>
                   <option value="reception">Target: Reception</option>
                   <option value="doctor">Target: Doctor</option>
+                  <option value="floor">Target: Floor Display (All)</option>
+                  {floorTargetOptions.map((floor) => (
+                    <option key={floor} value={`floor:${floor}`}>
+                      Target: Floor — {floor}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -962,7 +1057,10 @@ export default function KioskManagementPage() {
                             </div>
                             <div className="text-[12px] text-[#71717A]">
                               {ad.mediaType.toUpperCase()} • {ad.durationSec}s •{" "}
-                              {AD_DISPLAY_LABELS[ad.displayTarget]}
+                              {formatDisplayTargetLabel(
+                                ad.displayTarget,
+                                ad.targetFloor,
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1045,9 +1143,13 @@ export default function KioskManagementPage() {
                   <div className="flex flex-wrap items-center gap-3">
                     <select
                       value={bottomTextTarget}
-                      onChange={(e) =>
-                        setBottomTextTarget(e.target.value as AdDisplayTarget)
-                      }
+                      onChange={(e) => {
+                        const next = e.target.value as AdDisplayTarget;
+                        setBottomTextTarget(next);
+                        if (next !== "floor") {
+                          setBottomTextFloor("");
+                        }
+                      }}
                       aria-label="Select display screen for bottom text"
                       className="px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
                     >
@@ -1055,7 +1157,24 @@ export default function KioskManagementPage() {
                       <option value="kiosk">Kiosk</option>
                       <option value="reception">Reception</option>
                       <option value="doctor">Doctor</option>
+                      <option value="floor">Floor Display</option>
                     </select>
+
+                    {bottomTextTarget === "floor" && (
+                      <select
+                        value={bottomTextFloor}
+                        onChange={(e) => setBottomTextFloor(e.target.value)}
+                        aria-label="Select target floor for bottom text"
+                        className="px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] text-[#141418] bg-white focus:outline-none focus:border-[#DB2C66]"
+                      >
+                        <option value="">All Floors</option>
+                        {floorTargetOptions.map((floor) => (
+                          <option key={floor} value={floor}>
+                            {floor}
+                          </option>
+                        ))}
+                      </select>
+                    )}
 
                     <label className="inline-flex items-center gap-2 text-[13px] text-[#52525B] cursor-pointer">
                       <input
@@ -1106,7 +1225,11 @@ export default function KioskManagementPage() {
                             {item.text}
                           </div>
                           <div className="text-[12px] text-[#71717A] mt-0.5">
-                            Screen: {AD_DISPLAY_LABELS[item.displayTarget]}
+                            Screen:{" "}
+                            {formatDisplayTargetLabel(
+                              item.displayTarget,
+                              item.targetFloor,
+                            )}
                           </div>
                         </div>
 

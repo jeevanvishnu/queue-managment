@@ -28,7 +28,11 @@ router.use(authenticate, requirePermission("perm-6"));
  *         name: displayTarget
  *         schema:
  *           type: string
- *           enum: [all, kiosk, reception, doctor]
+ *           enum: [all, kiosk, reception, doctor, floor]
+ *       - in: query
+ *         name: targetFloor
+ *         schema:
+ *           type: string
  *       - in: query
  *         name: active
  *         schema:
@@ -108,7 +112,10 @@ router.post(
  *                 type: integer
  *               displayTarget:
  *                 type: string
- *                 enum: [all, kiosk, reception, doctor]
+ *                 enum: [all, kiosk, reception, doctor, floor]
+ *               targetFloor:
+ *                 type: string
+ *                 nullable: true
  *               active:
  *                 type: boolean
  *               sortOrder:
@@ -132,7 +139,11 @@ router.post("/", postAd);
  *         name: displayTarget
  *         schema:
  *           type: string
- *           enum: [all, kiosk, reception, doctor]
+ *           enum: [all, kiosk, reception, doctor, floor]
+ *       - in: query
+ *         name: targetFloor
+ *         schema:
+ *           type: string
  *       - in: query
  *         name: active
  *         schema:
@@ -165,7 +176,10 @@ router.get("/bottom-texts", listBottomTexts);
  *                 type: string
  *               displayTarget:
  *                 type: string
- *                 enum: [all, kiosk, reception, doctor]
+ *                 enum: [all, kiosk, reception, doctor, floor]
+ *               targetFloor:
+ *                 type: string
+ *                 nullable: true
  *               active:
  *                 type: boolean
  *               sortOrder:
@@ -202,7 +216,10 @@ router.post("/bottom-texts", postBottomText);
  *                 type: string
  *               displayTarget:
  *                 type: string
- *                 enum: [all, kiosk, reception, doctor]
+ *                 enum: [all, kiosk, reception, doctor, floor]
+ *               targetFloor:
+ *                 type: string
+ *                 nullable: true
  *               active:
  *                 type: boolean
  *               sortOrder:

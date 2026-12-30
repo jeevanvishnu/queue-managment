@@ -126,7 +126,8 @@ Per `backend/AGENTS.md`:
 | `cloudinaryPublicId` | `varchar` | Cloudinary asset public ID for image/video management |
 | `cloudinaryUrl` | `varchar` | Cloudinary `secure_url` returned after upload |
 | `durationSec` | `integer` | Display duration in seconds (`3`–`120`, default `10`) |
-| `displayTarget` | `enum` | `'all' | 'kiosk' | 'reception' | 'doctor'` (Display Screen) |
+| `displayTarget` | `enum` | `'all' | 'kiosk' | 'reception' | 'doctor' | 'floor'` (Display Screen) |
+| `targetFloor` | `varchar(100)` (nullable) | Optional floor name when `displayTarget = 'floor'` (`null` = All Floors) |
 | `active` | `boolean` | Default `true` (`Active` / `Inactive` toggle) |
 | `sortOrder` | `integer` | Default `0` |
 | `createdAt` | `timestamp` | Default `now()` |
@@ -137,7 +138,8 @@ Per `backend/AGENTS.md`:
 | --- | --- | --- |
 | `id` | `uuid` (PK) | Default `gen_random_uuid()` |
 | `text` | `text` | Bottom Ads Screen Text (required) |
-| `displayTarget` | `enum` | `'all' | 'kiosk' | 'reception' | 'doctor'` (controls which screens show this text) |
+| `displayTarget` | `enum` | `'all' | 'kiosk' | 'reception' | 'doctor' | 'floor'` (controls which screens show this text) |
+| `targetFloor` | `varchar(100)` (nullable) | Optional floor name when `displayTarget = 'floor'` (`null` = All Floors) |
 | `active` | `boolean` | Default `true` |
 | `sortOrder` | `integer` | Default `0` |
 | `createdAt` | `timestamp` | Default `now()` |
@@ -347,7 +349,7 @@ Per `backend/AGENTS.md`:
   - Returns `{ displayEnabled, offlineMessage, config, rows, ads, bottomTexts }` where `displayEnabled = tvDisplayEnabled && doctorTvEnabled`, `rows` lists currently called (`status = 'In Progress'`) `Vital Signs` and `Consultation` tokens (`tokenNumber`, `room`, `doctor`, `status`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'doctor'`.
 - `GET /api/display/floor/:floorSlug`
   - **Always returns `200`** (never `404` when turned off).
-  - Returns `{ displayEnabled, offlineMessage, floor, rows, ads, bottomTexts }` where `rows` includes only `active = true` `floor_assignments` matching `floorSlug` (e.g., `1st-floor` -> `1st Floor`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'doctor'`.
+  - Returns `{ displayEnabled, offlineMessage, floor, rows, ads, bottomTexts }` where `rows` includes only `active = true` `floor_assignments` matching `floorSlug` (e.g., `1st-floor` -> `1st Floor`), and `ads` / `bottomTexts` include only `active = true` items targeting `'all'` or `'floor'` (either `targetFloor = null` for All Floors, or matching `floorSlug`).
 
 ---
 
