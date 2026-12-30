@@ -828,7 +828,7 @@ export default function ReceptionPage() {
           <div className="flex flex-col font-mono text-[#141418] thermal-slip">
             <div className="flex flex-col items-center text-center mb-4">
               <Image
-                src="/logo.webp"
+                src="/Starcare_Logo.png"
                 alt="Metro Starcare, Dubai, UAE"
                 width={150}
                 height={64}

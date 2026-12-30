@@ -90,7 +90,7 @@ export default function SignInPage() {
         <div className="mb-6">
           <div className="flex justify-center mb-4">
             <Image
-              src="/logo.webp"
+              src="/Starcare_Logo.png"
               alt="Starcare Medical Centre"
               width={140}
               height={58}

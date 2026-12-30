@@ -101,7 +101,7 @@ export default function PublicKioskPage() {
         <div className="w-full max-w-[520px] bg-white rounded-2xl p-8 text-center shadow-sm border border-[#E4E4E7]">
           <div className="flex justify-center mb-5">
             <Image
-              src="/logo.webp"
+              src="/Starcare_Logo.png"
               alt="Metro Starcare, Dubai, UAE"
               width={170}
               height={72}
@@ -143,7 +143,7 @@ export default function PublicKioskPage() {
           {/* Centered Clinic Logo */}
           <div className="flex flex-col items-center text-center mb-5">
             <Image
-              src="/logo.webp"
+              src="/Starcare_Logo.png"
               alt="Metro Starcare, Dubai, UAE"
               width={160}
               height={68}

@@ -55,7 +55,7 @@ export function PublicAdCarousel({
         <div className="flex-1 flex flex-col items-center justify-center p-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/logo.webp"
+            src="/Starcare_Logo.png"
             alt="Metro Starcare"
             className="w-full max-w-[320px] max-h-[240px] object-contain"
           />

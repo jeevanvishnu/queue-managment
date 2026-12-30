@@ -177,7 +177,7 @@ export function PortalSidebarShell({
         <aside className="hidden lg:flex lg:w-[240px] lg:flex-col lg:fixed lg:inset-y-0 bg-white px-4 py-6 print:hidden">
           <div className="flex flex-col gap-1 px-2 mb-8">
             <Image
-              src="/logo.webp"
+              src="/Starcare_Logo.png"
               alt="Starcare Medical Centre"
               width={150}
               height={64}
@@ -242,7 +242,7 @@ export function PortalSidebarShell({
             >
               <div className="flex items-center justify-between mb-6">
                 <Image
-                  src="/logo.webp"
+                  src="/Starcare_Logo.png"
                   alt="Starcare Medical Centre"
                   width={130}
                   height={56}
