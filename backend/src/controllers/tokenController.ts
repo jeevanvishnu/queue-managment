@@ -5,6 +5,8 @@ import {
   callToken,
   completeToken,
   createNewReceptionToken,
+  createNewReportToken,
+  createNewRevisitToken,
   createNewToken,
   createNewVitalToken,
   holdToken,
@@ -60,6 +62,24 @@ const createReceptionTokenBodySchema = z.object({
 const createVitalTokenBodySchema = z.object({
   patientName: z.string().trim().min(1, "Patient name is required"),
   comments: z.string().trim().optional(),
+  visitType: visitTypeSchema.optional(),
+  doctorId: z
+    .string()
+    .uuid("Valid doctor UUID is required")
+    .nullable()
+    .optional(),
+});
+
+const createReportTokenBodySchema = z.object({
+  patientName: z.string().trim().min(1, "Patient name is required"),
+  doctorId: z.string().uuid("Valid doctor UUID is required"),
+  comments: z.string().trim().nullable().optional(),
+  visitType: visitTypeSchema.optional(),
+});
+
+const createRevisitTokenBodySchema = z.object({
+  patientName: z.string().trim().min(1, "Patient name is required"),
+  comments: z.string().trim().nullable().optional(),
   visitType: visitTypeSchema.optional(),
   doctorId: z
     .string()
@@ -142,6 +162,54 @@ export async function createVitalToken(
     }
 
     const created = await createNewVitalToken(parsedBody.data);
+    res.status(201).json({
+      success: true,
+      data: created,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Issues a new Report token directly in the Consultation stage for the selected doctor.
+ */
+export async function createReportToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedBody = createReportTokenBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const created = await createNewReportToken(parsedBody.data);
+    res.status(201).json({
+      success: true,
+      data: created,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * Issues a new Revisit token directly in the Vital Signs stage.
+ */
+export async function createRevisitToken(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const parsedBody = createRevisitTokenBodySchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      throw new AppError(400, "Validation failed", parsedBody.error.issues);
+    }
+
+    const created = await createNewRevisitToken(parsedBody.data);
     res.status(201).json({
       success: true,
       data: created,

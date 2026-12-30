@@ -44,6 +44,20 @@ export interface CreateVitalTokenInput {
   doctorId?: string | null;
 }
 
+export interface CreateReportTokenInput {
+  patientName: string;
+  doctorId: string;
+  comments?: string | null;
+  visitType?: VisitType;
+}
+
+export interface CreateRevisitTokenInput {
+  patientName: string;
+  comments?: string | null;
+  visitType?: VisitType;
+  doctorId?: string | null;
+}
+
 export interface CreateReceptionTokenInput {
   patientName: string;
   comments?: string | null;
@@ -256,6 +270,85 @@ export async function createNewVitalToken(
 
   const created = await createUniqueTokenForDay(
     prefix,
+    (tokenNumber, tokenDate) => ({
+      tokenNumber,
+      tokenDate,
+      patientName: input.patientName.trim(),
+      patientMeta: input.comments?.trim() || null,
+      visitType,
+      stage: "Vital Signs",
+      status: "Waiting",
+      assignedTo: "Vital Signs Bay 1",
+      doctorId: input.doctorId ?? null,
+      slotDate: null,
+      slotTime: null,
+    }),
+  );
+
+  broadcastEvent("token:created", toTokenEventPayload(created));
+
+  return created;
+}
+
+/**
+ * Creates a new Report token directly in Consultation for the selected doctor and broadcasts token:created.
+ */
+export async function createNewReportToken(
+  input: CreateReportTokenInput,
+): Promise<Token> {
+  const doctor = await findDoctorById(input.doctorId);
+  if (!doctor) {
+    throw new AppError(404, `Doctor not found: ${input.doctorId}`);
+  }
+
+  if (doctor.status === "On Break" || doctor.status === "Offline") {
+    throw new AppError(
+      400,
+      `Cannot assign report token to ${formatDoctorFullName(doctor)} while doctor is ${doctor.status}`,
+    );
+  }
+
+  const visitType: VisitType = input.visitType ?? "Walk-in";
+
+  const created = await createUniqueTokenForDay(
+    "RP",
+    (tokenNumber, tokenDate) => ({
+      tokenNumber,
+      tokenDate,
+      patientName: input.patientName.trim(),
+      patientMeta: input.comments?.trim() || null,
+      visitType,
+      stage: "Consultation",
+      status: "Waiting",
+      assignedTo: formatDoctorFullName(doctor),
+      doctorId: doctor.id,
+      slotDate: null,
+      slotTime: null,
+    }),
+  );
+
+  broadcastEvent("token:created", toTokenEventPayload(created));
+
+  return created;
+}
+
+/**
+ * Creates a new Revisit token in Vital Signs so Vitals can assign a doctor later, and broadcasts token:created.
+ */
+export async function createNewRevisitToken(
+  input: CreateRevisitTokenInput,
+): Promise<Token> {
+  if (input.doctorId) {
+    const doctor = await findDoctorById(input.doctorId);
+    if (!doctor) {
+      throw new AppError(404, `Doctor not found: ${input.doctorId}`);
+    }
+  }
+
+  const visitType: VisitType = input.visitType ?? "Walk-in";
+
+  const created = await createUniqueTokenForDay(
+    "RV",
     (tokenNumber, tokenDate) => ({
       tokenNumber,
       tokenDate,

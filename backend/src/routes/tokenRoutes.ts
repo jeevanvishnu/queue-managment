@@ -3,6 +3,8 @@ import {
   callTokenHandler,
   completeTokenHandler,
   createReceptionToken,
+  createReportToken,
+  createRevisitToken,
   createToken,
   createVitalToken,
   deleteTokenHandler,
@@ -11,7 +13,10 @@ import {
   transferTokenHandler,
   updateStage,
 } from "../controllers/tokenController.js";
-import { authenticate, requirePermission } from "../middlewares/authMiddleware.js";
+import {
+  authenticate,
+  requirePermission,
+} from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
@@ -101,11 +106,7 @@ router.post("/", createToken);
  *       403:
  *         description: Insufficient role permissions
  */
-router.post(
-  "/reception",
-  requirePermission("perm-2"),
-  createReceptionToken,
-);
+router.post("/reception", requirePermission("perm-2"), createReceptionToken);
 
 /**
  * @openapi
@@ -143,6 +144,85 @@ router.post(
  *         description: Assigned doctor not found
  */
 router.post("/vital", createVitalToken);
+
+/**
+ * @openapi
+ * /api/tokens/report:
+ *   post:
+ *     summary: Create a new Report token directly in Consultation for the selected doctor and broadcast via WebSocket
+ *     tags: [Tokens]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [patientName, doctorId]
+ *             properties:
+ *               patientName:
+ *                 type: string
+ *               doctorId:
+ *                 type: string
+ *                 format: uuid
+ *               comments:
+ *                 type: string
+ *                 nullable: true
+ *               visitType:
+ *                 type: string
+ *                 enum: [Walk-in, Appointment]
+ *     responses:
+ *       201:
+ *         description: Created Report token in Consultation stage
+ *       400:
+ *         description: Validation error or selected doctor is On Break / Offline
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Insufficient role permissions
+ *       404:
+ *         description: Assigned doctor not found
+ */
+router.post("/report", requirePermission("perm-2"), createReportToken);
+
+/**
+ * @openapi
+ * /api/tokens/revisit:
+ *   post:
+ *     summary: Create a new Revisit token in Vital Signs stage (for Vitals to assign a doctor) and broadcast via WebSocket
+ *     tags: [Tokens]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [patientName]
+ *             properties:
+ *               patientName:
+ *                 type: string
+ *               comments:
+ *                 type: string
+ *                 nullable: true
+ *               visitType:
+ *                 type: string
+ *                 enum: [Walk-in, Appointment]
+ *               doctorId:
+ *                 type: string
+ *                 format: uuid
+ *                 nullable: true
+ *     responses:
+ *       201:
+ *         description: Created Revisit token in Vital Signs stage
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Insufficient role permissions
+ *       404:
+ *         description: Assigned doctor not found
+ */
+router.post("/revisit", requirePermission("perm-2"), createRevisitToken);
 
 /**
  * @openapi

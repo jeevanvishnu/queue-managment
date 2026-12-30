@@ -49,6 +49,7 @@ export interface DoctorProfile {
   shiftHours: string;
   status: DoctorAvailability;
   linkedUserId?: string;
+  queueLoad?: number;
 }
 
 export function formatUserName(user: {

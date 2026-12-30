@@ -47,6 +47,20 @@ export interface CreateVitalTokenPayload {
   doctorId?: string;
 }
 
+export interface CreateReportTokenPayload {
+  patientName: string;
+  doctorId: string;
+  comments?: string;
+  visitType?: VisitType;
+}
+
+export interface CreateRevisitTokenPayload {
+  patientName: string;
+  comments?: string;
+  visitType?: VisitType;
+  doctorId?: string;
+}
+
 export interface ReceptionState {
   summary: ReceptionSummary | null;
   queue: TokenItem[];
@@ -187,6 +201,46 @@ export const createVitalToken = createAsyncThunk<
 });
 
 /**
+ * Creates a Report token directly in Consultation for the selected doctor via POST /api/tokens/report.
+ */
+export const createReportToken = createAsyncThunk<
+  TokenItem,
+  CreateReportTokenPayload,
+  { rejectValue: string }
+>("reception/createReportToken", async (payload, { rejectWithValue }) => {
+  try {
+    return await apiPost<TokenItem, CreateReportTokenPayload>(
+      "/api/tokens/report",
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      getApiErrorMessage(error, "Failed to create report token."),
+    );
+  }
+});
+
+/**
+ * Creates a Revisit token directly in Vital Signs via POST /api/tokens/revisit.
+ */
+export const createRevisitToken = createAsyncThunk<
+  TokenItem,
+  CreateRevisitTokenPayload,
+  { rejectValue: string }
+>("reception/createRevisitToken", async (payload, { rejectWithValue }) => {
+  try {
+    return await apiPost<TokenItem, CreateRevisitTokenPayload>(
+      "/api/tokens/revisit",
+      payload,
+    );
+  } catch (error) {
+    return rejectWithValue(
+      getApiErrorMessage(error, "Failed to create revisit token."),
+    );
+  }
+});
+
+/**
  * Calls a token into Reception In Progress via PATCH /api/tokens/:id/call.
  */
 export const callToken = createAsyncThunk<
@@ -307,6 +361,28 @@ const receptionSlice = createSlice({
       .addCase(createVitalToken.rejected, (state, action) => {
         state.submitting = false;
         state.error = action.payload ?? "Failed to create vital signs token.";
+      })
+      .addCase(createReportToken.pending, (state) => {
+        state.submitting = true;
+        state.error = null;
+      })
+      .addCase(createReportToken.fulfilled, (state) => {
+        state.submitting = false;
+      })
+      .addCase(createReportToken.rejected, (state, action) => {
+        state.submitting = false;
+        state.error = action.payload ?? "Failed to create report token.";
+      })
+      .addCase(createRevisitToken.pending, (state) => {
+        state.submitting = true;
+        state.error = null;
+      })
+      .addCase(createRevisitToken.fulfilled, (state) => {
+        state.submitting = false;
+      })
+      .addCase(createRevisitToken.rejected, (state, action) => {
+        state.submitting = false;
+        state.error = action.payload ?? "Failed to create revisit token.";
       })
       .addCase(callToken.pending, (state, action) => {
         state.actionTokenId = action.meta.arg.id;

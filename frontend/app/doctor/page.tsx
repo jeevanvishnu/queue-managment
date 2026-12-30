@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { StaffShell } from "@/components/StaffShell";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
+import { SoundToggleButton } from "@/components/ui/SoundToggleButton";
 import { type PillTone, StatusPill } from "@/components/ui/StatusPill";
+import { useQueueAlertSound } from "@/lib/hooks/useQueueAlertSound";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import {
   callDoctorToken,
@@ -44,6 +46,14 @@ function getDoctorStatusTone(status: DoctorAvailability): PillTone {
   }
 }
 
+function isReportToken(tokenNumber: string): boolean {
+  return tokenNumber.toUpperCase().startsWith("RP");
+}
+
+function isRevisitToken(tokenNumber: string): boolean {
+  return tokenNumber.toUpperCase().startsWith("RV");
+}
+
 export default function DoctorConsolePage() {
   const dispatch = useAppDispatch();
   const {
@@ -62,6 +72,7 @@ export default function DoctorConsolePage() {
   const permissions = useAppSelector((state) => state.auth.permissions);
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
   const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
+  const wsConnected = useAppSelector((state) => state.app.wsConnected);
 
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>(() => {
     if (typeof window === "undefined") {
@@ -70,13 +81,28 @@ export default function DoctorConsolePage() {
     return new URLSearchParams(window.location.search).get("doctorId") ?? "";
   });
   const [notice, setNotice] = useState<string | null>(null);
+  const [queueFilter, setQueueFilter] = useState<
+    "All" | "Consultation" | "Report"
+  >("All");
+
+  const isReportOrRevisitMatch = useCallback(
+    (token: TokenItem) =>
+      isReportToken(token.tokenNumber) || isRevisitToken(token.tokenNumber),
+    [],
+  );
 
   useEffect(() => {
     void dispatch(fetchConsoleDoctors());
-  }, [dispatch]);
+  }, [dispatch, tokenVersion, doctorVersion]);
 
   const effectiveDoctorId =
     selectedDoctorId || authUser?.linkedDoctorId || doctors[0]?.id || "";
+
+  const { soundEnabled, toggleSound } = useQueueAlertSound(
+    waitingQueue,
+    isReportOrRevisitMatch,
+    effectiveDoctorId,
+  );
 
   useEffect(() => {
     if (!effectiveDoctorId) {
@@ -84,6 +110,37 @@ export default function DoctorConsolePage() {
     }
     void dispatch(fetchDoctorConsole(effectiveDoctorId));
   }, [dispatch, effectiveDoctorId, tokenVersion, doctorVersion]);
+
+  useEffect(() => {
+    if (!effectiveDoctorId) {
+      return;
+    }
+
+    function handleRefreshOnFocus() {
+      if (document.visibilityState === "visible") {
+        void dispatch(fetchConsoleDoctors());
+        void dispatch(fetchDoctorConsole(effectiveDoctorId));
+      }
+    }
+
+    window.addEventListener("focus", handleRefreshOnFocus);
+    document.addEventListener("visibilitychange", handleRefreshOnFocus);
+
+    const intervalId = wsConnected
+      ? null
+      : window.setInterval(() => {
+          void dispatch(fetchConsoleDoctors());
+          void dispatch(fetchDoctorConsole(effectiveDoctorId));
+        }, 5000);
+
+    return () => {
+      window.removeEventListener("focus", handleRefreshOnFocus);
+      document.removeEventListener("visibilitychange", handleRefreshOnFocus);
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [dispatch, effectiveDoctorId, wsConnected]);
 
   const selectedDoctor =
     doctor ?? doctors.find((d) => d.id === effectiveDoctorId) ?? null;
@@ -166,8 +223,21 @@ export default function DoctorConsolePage() {
     }
   }
 
+  const consultationWaitingTokens = waitingQueue.filter(
+    (token) => !isReportToken(token.tokenNumber),
+  );
+  const reportWaitingTokens = waitingQueue.filter((token) =>
+    isReportToken(token.tokenNumber),
+  );
+  const filteredWaitingQueue =
+    queueFilter === "Consultation"
+      ? consultationWaitingTokens
+      : queueFilter === "Report"
+        ? reportWaitingTokens
+        : waitingQueue;
+
   async function handleCallNext() {
-    const next = waitingQueue[0];
+    const next = filteredWaitingQueue[0];
     if (!next) return;
     await handleCallToken(next);
   }
@@ -294,6 +364,9 @@ export default function DoctorConsolePage() {
                 {doctors.map((doc) => (
                   <option key={doc.id} value={doc.id}>
                     {formatDoctorName(doc)} ({doc.room})
+                    {typeof doc.queueLoad === "number"
+                      ? ` — ${doc.queueLoad} waiting`
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -386,8 +459,13 @@ export default function DoctorConsolePage() {
             <div className="flex flex-col gap-4">
               <div className="p-4 rounded-xl bg-[#F7F7F8] flex items-center justify-between gap-3">
                 <div>
-                  <div className="font-mono text-[28px] font-semibold text-[#141418] tabular-nums leading-tight">
-                    {currentPatient.tokenNumber}
+                  <div className="flex items-center gap-2">
+                    <div className="font-mono text-[28px] font-semibold text-[#141418] tabular-nums leading-tight">
+                      {currentPatient.tokenNumber}
+                    </div>
+                    {isReportToken(currentPatient.tokenNumber) && (
+                      <StatusPill label="Report" tone="info" />
+                    )}
                   </div>
                   <div className="text-[14px] font-medium text-[#141418] mt-0.5">
                     {currentPatient.patientName}
@@ -445,28 +523,68 @@ export default function DoctorConsolePage() {
 
         {/* Doctor Waiting Queue */}
         <section className="lg:col-span-7 bg-white rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-[18px] font-medium text-[#141418]">
                 Assigned Patient Queue
               </h2>
               <p className="text-[12px] text-[#71717A]">
-                Patients cleared by Vital Signs waiting for{" "}
+                Consultation and Report patients waiting for{" "}
                 {selectedDoctor ? formatDoctorName(selectedDoctor) : "Doctor"}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={
-                waitingQueue.length === 0 ||
-                Boolean(currentPatient) ||
-                Boolean(actionTokenId)
-              }
-              onClick={() => void handleCallNext()}
-              className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
-            >
-              Call Next
-            </button>
+            <div className="flex items-center gap-2">
+              <SoundToggleButton
+                soundEnabled={soundEnabled}
+                onToggle={toggleSound}
+              />
+              <button
+                type="button"
+                disabled={
+                  filteredWaitingQueue.length === 0 ||
+                  Boolean(currentPatient) ||
+                  Boolean(actionTokenId)
+                }
+                onClick={() => void handleCallNext()}
+                className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
+              >
+                Call Next
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap mb-4">
+            {(
+              [
+                { key: "All", label: `All (${waitingQueue.length})` },
+                {
+                  key: "Consultation",
+                  label: `Consultation (${consultationWaitingTokens.length})`,
+                },
+                {
+                  key: "Report",
+                  label: `Report (${reportWaitingTokens.length})`,
+                },
+              ] as const
+            ).map((tab) => {
+              const isSelected = queueFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setQueueFilter(tab.key)}
+                  className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors tactile-press ${
+                    isSelected
+                      ? tab.key === "Report"
+                        ? "bg-[#1D4ED8] text-white"
+                        : "bg-[#141418] text-white"
+                      : "bg-[#F4F4F5] text-[#52525B] hover:bg-[#E4E4E7]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="overflow-x-auto">
@@ -475,7 +593,7 @@ export default function DoctorConsolePage() {
                 <tr className="text-[12px] font-medium text-[#71717A]">
                   <th className="pb-3 font-medium">Token</th>
                   <th className="pb-3 font-medium">Patient</th>
-                  <th className="pb-3 font-medium">Vitals</th>
+                  <th className="pb-3 font-medium">Type</th>
                   <th className="pb-3 font-medium">Wait</th>
                   <th className="pb-3 font-medium text-right">Action</th>
                 </tr>
@@ -489,21 +607,49 @@ export default function DoctorConsolePage() {
                       </div>
                     </td>
                   </tr>
-                ) : waitingQueue.length === 0 ? (
+                ) : filteredWaitingQueue.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
-                      No patients currently waiting for{" "}
-                      {selectedDoctor
-                        ? formatDoctorName(selectedDoctor)
-                        : "Doctor"}
-                      .
+                      {queueFilter === "Report"
+                        ? "No report patients currently waiting."
+                        : queueFilter === "Consultation"
+                          ? "No consultation patients currently waiting."
+                          : `No patients currently waiting for ${
+                              selectedDoctor
+                                ? formatDoctorName(selectedDoctor)
+                                : "Doctor"
+                            }.`}
                     </td>
                   </tr>
                 ) : (
-                  waitingQueue.map((token) => (
-                    <tr key={token.id}>
-                      <td className="py-3.5 pr-3 font-mono text-[13px] font-medium text-[#141418] tabular-nums">
-                        {token.tokenNumber}
+                  filteredWaitingQueue.map((token) => {
+                    const isReport = isReportToken(token.tokenNumber);
+                    const isRevisit = isRevisitToken(token.tokenNumber);
+                    return (
+                    <tr
+                      key={token.id}
+                      className={
+                        isReport
+                          ? "bg-[#EFF6FF]/70 border-l-4 border-[#1D4ED8]"
+                          : isRevisit
+                            ? "bg-[#FFFBEB]/80 border-l-4 border-[#D97706]"
+                            : undefined
+                      }
+                    >
+                      <td className="py-3.5 pr-3 pl-2 font-mono text-[13px] font-medium tabular-nums">
+                        {isReport ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#DBEAFE] text-[#1D4ED8] font-semibold">
+                            {token.tokenNumber}
+                          </span>
+                        ) : isRevisit ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#B45309] font-semibold">
+                            {token.tokenNumber}
+                          </span>
+                        ) : (
+                          <span className="text-[#141418]">
+                            {token.tokenNumber}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 pr-3">
                         <div className="flex items-center gap-3">
@@ -522,15 +668,20 @@ export default function DoctorConsolePage() {
                         </div>
                       </td>
                       <td className="py-3.5 pr-3">
-                        <StatusPill
-                          label="Vitals Ready"
-                          tone="positive"
-                        />
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <StatusPill
+                            label={isReport ? "Report" : "Vitals Ready"}
+                            tone={isReport ? "info" : "positive"}
+                          />
+                          {isRevisit && (
+                            <StatusPill label="Revisit" tone="warn" />
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 pr-3 text-[13px] text-[#52525B] tabular-nums">
                         {token.waitMinutes}m
                       </td>
-                      <td className="py-3.5 text-right">
+                      <td className="py-3.5 text-right pr-2">
                         <button
                           type="button"
                           disabled={
@@ -543,7 +694,8 @@ export default function DoctorConsolePage() {
                         </button>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>

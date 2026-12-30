@@ -89,7 +89,7 @@ export function splitFullName(fullName: string): {
   };
 }
 
-const RESERVED_TOKEN_PREFIXES = new Set(["CR", "VT", "KS"]);
+const RESERVED_TOKEN_PREFIXES = new Set(["CR", "VT", "KS", "RP", "RV"]);
 
 /**
  * Generates a unique uppercase token prefix from a doctor's name (e.g., JV, JAV).

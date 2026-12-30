@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
 import { StaffShell } from "@/components/StaffShell";
 import { AvatarBadge } from "@/components/ui/AvatarBadge";
 import { ModalDialog } from "@/components/ui/ModalDialog";
+import { SoundToggleButton } from "@/components/ui/SoundToggleButton";
 import { StatusPill } from "@/components/ui/StatusPill";
 import { formatTimeOnly } from "@/lib/formatDate";
+import { useQueueAlertSound } from "@/lib/hooks/useQueueAlertSound";
 import { useAppDispatch, useAppSelector } from "@/lib/store/hooks";
 import { addToast } from "@/lib/store/slices/toastSlice";
 import {
@@ -24,6 +26,10 @@ function isDoctorAvailableForTransfer(status: string): boolean {
   return status !== "On Break" && status !== "Offline";
 }
 
+function isRevisitToken(tokenNumber: string): boolean {
+  return tokenNumber.toUpperCase().startsWith("RV");
+}
+
 export default function VitalsPage() {
   const dispatch = useAppDispatch();
   const {
@@ -37,10 +43,14 @@ export default function VitalsPage() {
   } = useAppSelector((state) => state.vitals);
   const tokenVersion = useAppSelector((state) => state.realtime.tokenVersion);
   const doctorVersion = useAppSelector((state) => state.realtime.doctorVersion);
+  const wsConnected = useAppSelector((state) => state.app.wsConnected);
 
   const [notice, setNotice] = useState<string | null>(null);
   const [transferToken, setTransferToken] = useState<TokenItem | null>(null);
   const [transferDoctorId, setTransferDoctorId] = useState<string | null>(null);
+  const [queueFilter, setQueueFilter] = useState<
+    "All" | "Standard" | "Revisit"
+  >("All");
 
   useEffect(() => {
     void dispatch(fetchVitalsDoctors());
@@ -51,8 +61,55 @@ export default function VitalsPage() {
     void dispatch(fetchVitalsQueue());
   }, [dispatch, tokenVersion]);
 
+  useEffect(() => {
+    function handleRefreshOnFocus() {
+      if (document.visibilityState === "visible") {
+        void dispatch(fetchVitalsSummary());
+        void dispatch(fetchVitalsQueue());
+      }
+    }
+
+    window.addEventListener("focus", handleRefreshOnFocus);
+    document.addEventListener("visibilitychange", handleRefreshOnFocus);
+
+    const intervalId = wsConnected
+      ? null
+      : window.setInterval(() => {
+          void dispatch(fetchVitalsSummary());
+          void dispatch(fetchVitalsQueue());
+        }, 5000);
+
+    return () => {
+      window.removeEventListener("focus", handleRefreshOnFocus);
+      document.removeEventListener("visibilitychange", handleRefreshOnFocus);
+      if (intervalId !== null) {
+        window.clearInterval(intervalId);
+      }
+    };
+  }, [dispatch, wsConnected]);
+
   const activeToken = queue.find((t) => t.status === "In Progress") ?? null;
   const waitingTokens = queue.filter((t) => t.status !== "In Progress");
+  const standardWaitingTokens = waitingTokens.filter(
+    (t) => !isRevisitToken(t.tokenNumber),
+  );
+  const revisitWaitingTokens = waitingTokens.filter((t) =>
+    isRevisitToken(t.tokenNumber),
+  );
+  const filteredWaitingTokens =
+    queueFilter === "Standard"
+      ? standardWaitingTokens
+      : queueFilter === "Revisit"
+        ? revisitWaitingTokens
+        : waitingTokens;
+  const isRevisitMatch = useCallback(
+    (token: TokenItem) => isRevisitToken(token.tokenNumber),
+    [],
+  );
+  const { soundEnabled, toggleSound } = useQueueAlertSound(
+    waitingTokens,
+    isRevisitMatch,
+  );
   const waitingCount = summary?.waitingForVitals ?? waitingTokens.length;
   const inProgressNumber =
     summary?.inProgress ?? (activeToken ? activeToken.tokenNumber : null);
@@ -98,7 +155,8 @@ export default function VitalsPage() {
 
   async function handleCallNext() {
     const next =
-      waitingTokens.find((t) => t.status !== "On Hold") ?? waitingTokens[0];
+      filteredWaitingTokens.find((t) => t.status !== "On Hold") ??
+      filteredWaitingTokens[0];
     if (!next) return;
     await handleCallToken(next);
   }
@@ -337,7 +395,7 @@ export default function VitalsPage() {
 
         {/* Waiting Queue List */}
         <section className="lg:col-span-7 bg-white rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-5">
+          <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-[18px] font-medium text-[#141418]">
                 Vital Signs Queue
@@ -346,14 +404,56 @@ export default function VitalsPage() {
                 Patients cleared by Reception awaiting vital signs
               </p>
             </div>
-            <button
-              type="button"
-              disabled={waitingTokens.length === 0 || Boolean(actionTokenId)}
-              onClick={() => void handleCallNext()}
-              className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
-            >
-              Call Next
-            </button>
+            <div className="flex items-center gap-2">
+              <SoundToggleButton
+                soundEnabled={soundEnabled}
+                onToggle={toggleSound}
+              />
+              <button
+                type="button"
+                disabled={
+                  filteredWaitingTokens.length === 0 || Boolean(actionTokenId)
+                }
+                onClick={() => void handleCallNext()}
+                className="px-4 py-2 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white text-[13px] font-medium tactile-press disabled:opacity-50"
+              >
+                Call Next
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap mb-4">
+            {(
+              [
+                { key: "All", label: `All (${waitingTokens.length})` },
+                {
+                  key: "Standard",
+                  label: `Vitals (${standardWaitingTokens.length})`,
+                },
+                {
+                  key: "Revisit",
+                  label: `Revisit (${revisitWaitingTokens.length})`,
+                },
+              ] as const
+            ).map((tab) => {
+              const isSelected = queueFilter === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setQueueFilter(tab.key)}
+                  className={`px-3 py-1.5 rounded-lg text-[12px] font-medium transition-colors tactile-press ${
+                    isSelected
+                      ? tab.key === "Revisit"
+                        ? "bg-[#D97706] text-white"
+                        : "bg-[#141418] text-white"
+                      : "bg-[#F4F4F5] text-[#52525B] hover:bg-[#E4E4E7]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="overflow-x-auto">
@@ -376,18 +476,44 @@ export default function VitalsPage() {
                       </div>
                     </td>
                   </tr>
-                ) : waitingTokens.length === 0 ? (
+                ) : filteredWaitingTokens.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-10 text-center text-[13px] text-[#71717A]">
-                      No patients waiting for Vital Signs.
+                      {queueFilter === "Revisit"
+                        ? "No revisit patients waiting for Vital Signs."
+                        : queueFilter === "Standard"
+                          ? "No vitals patients waiting for Vital Signs."
+                          : "No patients waiting for Vital Signs."}
                     </td>
                   </tr>
                 ) : (
-                  waitingTokens.map((token) => (
-                    <tr key={token.id}>
-                      <td className="py-3.5 pr-3">
-                        <div className="font-mono text-[13px] font-medium text-[#141418] tabular-nums">
-                          {token.tokenNumber}
+                  filteredWaitingTokens.map((token) => {
+                    const isRevisit = isRevisitToken(token.tokenNumber);
+                    return (
+                    <tr
+                      key={token.id}
+                      className={
+                        isRevisit
+                          ? "bg-[#FFFBEB]/80 border-l-4 border-[#D97706]"
+                          : undefined
+                      }
+                    >
+                      <td className="py-3.5 pr-3 pl-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`font-mono text-[13px] tabular-nums ${
+                              isRevisit
+                                ? "inline-flex items-center px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#B45309] font-semibold"
+                                : "font-medium text-[#141418]"
+                            }`}
+                          >
+                            {token.tokenNumber}
+                          </span>
+                          {isRevisit && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#B45309] text-[10px] font-semibold uppercase tracking-wide">
+                              Revisit
+                            </span>
+                          )}
                         </div>
                         {token.status === "On Hold" && (
                           <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-[#FFFBEB] text-[#B45309] text-[10px] font-medium">
@@ -422,7 +548,7 @@ export default function VitalsPage() {
                       <td className="py-3.5 pr-3 text-[13px] text-[#52525B]">
                         {token.assignedTo}
                       </td>
-                      <td className="py-3.5 text-right">
+                      <td className="py-3.5 text-right pr-2">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
@@ -458,7 +584,8 @@ export default function VitalsPage() {
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
