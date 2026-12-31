@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { HeartbeatLoader } from "@/components/ui/HeartbeatLoader";
@@ -39,6 +39,8 @@ export default function PublicKioskPage() {
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(null);
   const [selectedSlotTime, setSelectedSlotTime] = useState<string | null>(null);
   const [appointmentMobile, setAppointmentMobile] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const [resetCountdown, setResetCountdown] = useState<number | null>(null);
 
   useEffect(() => {
     void dispatch(fetchPublicKioskDisplay())
@@ -111,13 +113,41 @@ export default function PublicKioskPage() {
     await promise.catch(() => undefined);
   }
 
-  function handleReset() {
+  const handleReset = useCallback(() => {
     setName("");
     setMobile("");
     setSelectedDoctorId(null);
     setSelectedSlotTime(null);
     setAppointmentMobile("");
+    setPrinting(false);
+    setResetCountdown(null);
     dispatch(clearIssuedKioskToken());
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (resetCountdown === null) return;
+
+    const timer = window.setTimeout(() => {
+      if (resetCountdown <= 1) {
+        handleReset();
+      } else {
+        setResetCountdown(resetCountdown - 1);
+      }
+    }, 1000);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [resetCountdown, handleReset]);
+
+  function handlePrintToken() {
+    if (printing) return;
+    setPrinting(true);
+    setResetCountdown(10);
+    window.print();
+    window.setTimeout(() => {
+      setPrinting(false);
+    }, 2000);
   }
 
   async function handleVerifyAppointment(event: React.FormEvent) {
@@ -579,10 +609,11 @@ export default function PublicKioskPage() {
               <div className="grid grid-cols-2 gap-2.5 print:hidden">
                 <button
                   type="button"
-                  onClick={() => window.print()}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] text-white font-sans text-[13px] font-medium tactile-press"
+                  disabled={printing}
+                  onClick={handlePrintToken}
+                  className="w-full py-2.5 px-4 rounded-lg bg-[#DB2C66] hover:bg-[#BE1F54] disabled:opacity-60 text-white font-sans text-[13px] font-medium tactile-press"
                 >
-                  Print Token
+                  {printing ? "Printing..." : "Print Token"}
                 </button>
                 <button
                   type="button"
@@ -592,6 +623,11 @@ export default function PublicKioskPage() {
                   Generate Another Token
                 </button>
               </div>
+              {resetCountdown !== null && (
+                <p className="mt-3 text-center font-sans text-[12px] text-[#71717A] tabular-nums print:hidden">
+                  Returning to main screen in {resetCountdown}s...
+                </p>
+              )}
             </div>
           )}
         </div>
