@@ -67,6 +67,28 @@ export async function findActiveAppointmentForSlot(
 }
 
 /**
+ * Finds an active (Booked or Checked-In) appointment for a mobile number on a given date.
+ */
+export async function findActiveAppointmentByPhoneAndDate(
+  phone: string,
+  slotDate: string,
+): Promise<Appointment | null> {
+  const db = getDatabase();
+  const [row] = await db
+    .select()
+    .from(appointments)
+    .where(
+      and(
+        eq(appointments.phone, phone),
+        eq(appointments.slotDate, slotDate),
+        inArray(appointments.status, ["Booked", "Checked-In"]),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/**
  * Lists active (Booked or Checked-In) appointments for a doctor on a given date.
  */
 export async function findActiveAppointmentsByDoctorAndDate(

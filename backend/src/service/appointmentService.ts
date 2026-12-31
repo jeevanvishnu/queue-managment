@@ -4,6 +4,7 @@ import { AppError } from "../middlewares/errorMiddleware.js";
 import type { Appointment } from "../models/appointmentModel.js";
 import {
   createAppointmentRecord,
+  findActiveAppointmentByPhoneAndDate,
   findActiveAppointmentForSlot,
   findActiveAppointmentsByDoctorAndDate,
   findAppointmentById,
@@ -129,6 +130,17 @@ export async function createAppointment(
   }
 
   const normalizedMobile = normalizePhone(input.mobile);
+  const existingPhoneAppt = await findActiveAppointmentByPhoneAndDate(
+    normalizedMobile,
+    input.slotDate,
+  );
+  if (existingPhoneAppt) {
+    throw new AppError(
+      409,
+      `An active appointment already exists for ${normalizedMobile} on ${input.slotDate} (${existingPhoneAppt.slotTime}).`,
+    );
+  }
+
   let patient = await findPatientByNameAndPhone(patientName, normalizedMobile);
   if (!patient) {
     patient = await createPatient({

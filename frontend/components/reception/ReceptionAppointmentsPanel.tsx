@@ -12,7 +12,7 @@ import {
   fetchAppointments,
   fetchDoctorSlots,
 } from "@/lib/store/slices/appointmentSlice";
-import { formatDoctorName, type DoctorProfile } from "@/lib/types";
+import { formatDoctorName, type AppointmentStatus, type DoctorProfile } from "@/lib/types";
 
 const UAE_MOBILE_REGEX = /^\+9715\d{8}$/;
 
@@ -45,6 +45,9 @@ export function ReceptionAppointmentsPanel({
   const [selectedSlotTime, setSelectedSlotTime] = useState<string>("");
   const [patientName, setPatientName] = useState<string>("");
   const [mobileDigits, setMobileDigits] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<AppointmentStatus | "All">("All");
+  const [doctorFilter, setDoctorFilter] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
 
   useEffect(() => {
     void dispatch(fetchAppointments({ slotDate: selectedDate }))
@@ -134,6 +137,24 @@ export function ReceptionAppointmentsPanel({
     }
   }
 
+  const filteredItems = items.filter((appt) => {
+    if (statusFilter !== "All" && appt.status !== statusFilter) {
+      return false;
+    }
+    if (doctorFilter && appt.doctorId !== doctorFilter) {
+      return false;
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      const matchesName = appt.patientName.toLowerCase().includes(q);
+      const matchesPhone = appt.phone.toLowerCase().includes(q);
+      if (!matchesName && !matchesPhone) {
+        return false;
+      }
+    }
+    return true;
+  });
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* Left: Book Appointment Form */}
@@ -206,19 +227,36 @@ export function ReceptionAppointmentsPanel({
                   <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto pr-1">
                     {slots.map((slot) => {
                       const isSelected = selectedSlotTime === slot.slotTime;
+                      const filteredItems = items.filter((appt) => {
+                        if (statusFilter !== "All" && appt.status !== statusFilter) {
+                          return false;
+                        }
+                        if (doctorFilter && appt.doctorId !== doctorFilter) {
+                          return false;
+                        }
+                        if (searchQuery.trim()) {
+                          const q = searchQuery.trim().toLowerCase();
+                          const matchesName = appt.patientName.toLowerCase().includes(q);
+                          const matchesPhone = appt.phone.toLowerCase().includes(q);
+                          if (!matchesName && !matchesPhone) {
+                            return false;
+                          }
+                        }
+                        return true;
+                      });
+
                       return (
                         <button
                           key={slot.slotTime}
                           type="button"
                           disabled={slot.isBooked}
                           onClick={() => setSelectedSlotTime(slot.slotTime)}
-                          className={`py-2 px-2 rounded-lg text-[12px] font-medium tabular-nums border transition-colors ${
-                            slot.isBooked
+                          className={`py-2 px-2 rounded-lg text-[12px] font-medium tabular-nums border transition-colors ${slot.isBooked
                               ? "bg-[#F4F4F5] text-[#A1A1AA] border-[#E4E4E7] cursor-not-allowed line-through"
                               : isSelected
                                 ? "bg-[#0D9488] text-white border-[#0D9488]"
                                 : "bg-white text-[#141418] border-[#E4E4E7] hover:border-[#0D9488]"
-                          }`}
+                            }`}
                         >
                           {slot.slotTime}
                         </button>
@@ -280,14 +318,61 @@ export function ReceptionAppointmentsPanel({
 
       {/* Right: Booked Appointments List */}
       <section className="lg:col-span-7 bg-white rounded-2xl p-6">
-        <div className="flex items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 className="text-[16px] font-medium text-[#141418]">
-              Booked Appointments ({items.length})
-            </h2>
-            <p className="text-[12px] text-[#71717A] mt-0.5">
-              Showing appointments for {selectedDate}
-            </p>
+        <div className="flex flex-col gap-3 mb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 className="text-[16px] font-medium text-[#141418]">
+                Booked Appointments ({filteredItems.length})
+              </h2>
+              <p className="text-[12px] text-[#71717A] mt-0.5">
+                Showing appointments for {selectedDate}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                value={doctorFilter}
+                onChange={(e) => setDoctorFilter(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-[#E4E4E7] text-[12px] text-[#141418] bg-white focus:outline-none focus:border-[#0D9488]"
+              >
+                <option value="">All Doctors</option>
+                {appointmentDoctors.map((doc) => (
+                  <option key={doc.id} value={doc.id}>
+                    {formatDoctorName(doc)}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search patient or mobile..."
+                className="px-3 py-1.5 rounded-lg border border-[#E4E4E7] text-[12px] text-[#141418] w-44 focus:outline-none focus:border-[#0D9488]"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {(["All", "Booked", "Checked-In", "Cancelled"] as const).map(
+              (status) => {
+                const count =
+                  status === "All"
+                    ? items.length
+                    : items.filter((a) => a.status === status).length;
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => setStatusFilter(status)}
+                    className={`px-3 py-1.5 rounded-lg text-[12px] font-medium tactile-press ${statusFilter === status
+                        ? "bg-[#141418] text-white"
+                        : "bg-[#F1F1F4] text-[#52525B] hover:text-[#141418]"
+                      }`}
+                  >
+                    {status} ({count})
+                  </button>
+                );
+              },
+            )}
           </div>
         </div>
 
@@ -295,9 +380,11 @@ export function ReceptionAppointmentsPanel({
           <div className="py-10 flex justify-center">
             <HeartbeatLoader color="#ec4899" />
           </div>
-        ) : items.length === 0 ? (
+        ) : filteredItems.length === 0 ? (
           <div className="py-10 text-center text-[13px] text-[#71717A]">
-            No appointments booked for {selectedDate}.
+            {items.length === 0
+              ? `No appointments booked for ${selectedDate}.`
+              : "No appointments match the selected filters."}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -312,7 +399,7 @@ export function ReceptionAppointmentsPanel({
                 </tr>
               </thead>
               <tbody>
-                {items.map((appt) => (
+                {filteredItems.map((appt) => (
                   <tr key={appt.id} className="border-b border-[#F4F4F5]">
                     <td className="py-3 pr-3 text-[13px] font-medium text-[#141418] tabular-nums">
                       {appt.slotTime}
